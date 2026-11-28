@@ -1,6 +1,7 @@
-from PySide6.QtCore import QDate
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox,
+    QCompleter,
     QDateEdit,
     QDialog,
     QDoubleSpinBox,
@@ -13,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from database.Concert import Concert
+from database.database import get_institutions
 from database.typologies import load_typologies
 
 from .AlertDialog import AlertDialog
@@ -43,7 +45,17 @@ class ConcertDialog(QDialog):
         self.date_edit.setDate(QDate.currentDate())
 
         # Institution
-        self.institution_edit = QLineEdit()
+        self.institution_edit = QComboBox()
+        self.institution_edit.setEditable(True)
+        self.institution_edit.addItems(get_institutions())
+
+        self.institution_edit.setCurrentIndex(-1)
+        self.institution_edit.clearEditText()
+        self.institution_edit.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+
+        completer = self.institution_edit.completer()
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
 
         # Title
         self.title_edit = QLineEdit()
@@ -138,7 +150,7 @@ class ConcertDialog(QDialog):
         return Concert(
             date=self.date_edit.date().toString("yyyy-MM-dd"),
             title=self.title_edit.text().strip(),
-            institution=self.institution_edit.text().strip() or None,
+            institution=self.institution_edit.currentText().strip() or None,
             price=self.price_edit.value(),
             typology=self.typology_edit.currentText().strip() or None,
             subtypology=self.subtypology_edit.currentText().strip() or None,

@@ -21,6 +21,11 @@ class ConcertTableModel(QAbstractTableModel):
         super().__init__()
         self.concerts = concerts or []
 
+    def set_concerts(self, concerts):
+        self.beginResetModel()
+        self.concerts = concerts
+        self.endResetModel()
+
     def rowCount(self, parent=INVALID_INDEX):
         return len(self.concerts)
 

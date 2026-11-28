@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
+    QCompleter,
     QDateEdit,
     QDialog,
     QFormLayout,
@@ -205,6 +206,10 @@ class ArchivePage(QWidget):
                 value_combo.addItems(self.get_column_values(column))
                 value_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
                 value_combo.setPlaceholderText(label)
+
+                completer = value_combo.completer()
+                completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+                completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
 
                 value_combo.currentTextChanged.connect(
                     lambda value, col=column: self.update_text_filter(col)

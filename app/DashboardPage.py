@@ -620,3 +620,7 @@ class DashboardPage(QWidget):
 
         ax.xaxis.grid(False)
         ax.set_axisbelow(True)
+
+    def reload_concerts(self):
+        self.concerts = get_latest_concerts(20)
+        self.model.set_concerts(self.concerts)

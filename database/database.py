@@ -104,6 +104,21 @@ def get_concert(concert_id: int) -> tuple[int, Concert] | None:
         return row[0], convert_to_concert(row)
 
 
+def get_institutions():
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            """
+            SELECT DISTINCT institution
+            FROM concerts
+            WHERE institution IS NOT NULL
+                AND TRIM(institution) != ''
+            ORDER BY institution COLLATE NOCASE
+            """
+        )
+
+        return [row[0] for row in cursor.fetchall()]
+
+
 def get_latest_concerts(limit: int = 10) -> list[tuple[int, Concert]]:
     """Return the concerts with the latest dates."""
 

@@ -149,6 +149,7 @@ class ConcertiApp(QMainWindow):
             try:
                 add_concert(concert)
                 self.archive_page.reload_concerts()
+                self.dashboard_page.reload_concerts()
 
             except Exception as error:  # noqa: BLE001
                 dialog = AlertDialog(
@@ -167,6 +168,7 @@ class ConcertiApp(QMainWindow):
             try:
                 update_concert(concert_id, updated_concert)
                 self.archive_page.reload_concerts()
+                self.dashboard_page.reload_concerts()
 
             except Exception as error:  # noqa: BLE001
                 dialog = AlertDialog(
