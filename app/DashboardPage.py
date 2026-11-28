@@ -1,16 +1,30 @@
-from PySide6.QtCore import QTimer
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+from matplotlib.ticker import FuncFormatter
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
+    QPushButton,
     QSizePolicy,
     QTableView,
     QVBoxLayout,
     QWidget,
 )
 
-from database.database import get_latest_concerts
+from database.database import get_concerts, get_latest_concerts
+from database.statistics import (
+    compute_institution_statistics,
+    compute_monthly_statistics,
+    compute_statistics,
+)
 
 from .ConcertTableModel import ConcertTableModel
+from .MultiSelectComboBox import MultiSelectComboBox
 
 
 class DashboardPage(QWidget):
@@ -28,7 +42,136 @@ class DashboardPage(QWidget):
 
         self.concerts = get_latest_concerts(20)
 
-        ### Table layout ###
+        ### Filters ###
+
+        # Retrieve data
+        all_concerts = get_concerts()
+        self.all_concerts = [concert for _, concert in all_concerts]
+
+        self.years = sorted(
+            {int(concert.date[:4]) for concert in self.all_concerts}, reverse=True
+        )
+
+        self.months = [
+            "Gennaio",
+            "Febbraio",
+            "Marzo",
+            "Aprile",
+            "Maggio",
+            "Giugno",
+            "Luglio",
+            "Agosto",
+            "Settembre",
+            "Ottobre",
+            "Novembre",
+            "Dicembre",
+        ]
+
+        self.institutions = sorted(
+            {
+                concert.institution.strip()
+                if concert.institution and concert.institution.strip()
+                else "Non specificata"
+                for concert in self.all_concerts
+            },
+            key=str.casefold,
+        )
+
+        ## Setup filters
+        filters_label = QLabel("Filtri")
+        filters_label.setObjectName("sectionHeading")
+
+        filters_layout = QHBoxLayout()
+        filters_layout.setSpacing(12)
+
+        self.year_combo = QComboBox()
+        self.year_combo.addItem("Tutti gli anni", None)
+
+        for year in self.years:
+            self.year_combo.addItem(str(year), year)
+
+        self.month_combo = QComboBox()
+        self.month_combo.addItem("Tutti i mesi", None)
+
+        for index, month in enumerate(self.months, start=1):
+            self.month_combo.addItem(month, index)
+
+        self.institution_filter = MultiSelectComboBox()
+        self.institution_filter.search_edit.setPlaceholderText("Tutte le istituzioni")
+        self.institution_filter.set_options(self.institutions)
+
+        filters_layout.addWidget(self.year_combo, 1)
+        filters_layout.addWidget(self.month_combo, 1)
+        filters_layout.addWidget(self.institution_filter, 3)
+
+        # Reset filters button
+        self.reset_filters_button = QPushButton("Reset")
+        self.reset_filters_button.clicked.connect(self.reset_filters)
+
+        filters_layout.addWidget(self.reset_filters_button, 0)
+
+        filters_container_layout = QVBoxLayout()
+        filters_container_layout.setSpacing(10)
+        filters_container_layout.addWidget(filters_label)
+        filters_container_layout.addLayout(filters_layout)
+
+        self.filters_container = QWidget()
+        self.filters_container.setLayout(filters_container_layout)
+
+        ## Filters connection
+        self.year_combo.currentIndexChanged.connect(self.update_date_filters)
+        self.month_combo.currentIndexChanged.connect(self.update_date_filters)
+        self.institution_filter.selectionChanged.connect(self.update_filters)
+
+        ### Statistics ###
+        statistics_heading = QLabel("Riepilogo")
+        statistics_heading.setObjectName("sectionHeading")
+
+        statistics_layout = QHBoxLayout()
+        statistics_layout.setSpacing(12)
+
+        event_card, self.event_count_value = self.create_stat_card("Concerti")
+        total_card, self.total_price_value = self.create_stat_card("Spesa totale")
+        average_card, self.average_price_value = self.create_stat_card("Spesa media")
+
+        statistics_layout.addWidget(event_card)
+        statistics_layout.addWidget(total_card)
+        statistics_layout.addWidget(average_card)
+
+        statistics_container_layout = QVBoxLayout()
+        statistics_container_layout.setContentsMargins(0, 0, 0, 0)
+        statistics_container_layout.setSpacing(10)
+        statistics_container_layout.addWidget(statistics_heading)
+        statistics_container_layout.addLayout(statistics_layout)
+
+        self.statistics_container = QWidget()
+        self.statistics_container.setLayout(statistics_container_layout)
+
+        ### Charts ###
+        charts_layout = QHBoxLayout()
+        charts_layout.setSpacing(12)
+
+        monthly_card, self.monthly_figure, self.monthly_ax, self.monthly_canvas = (
+            self.create_chart_card("Spesa mensile")
+        )
+        (
+            institution_card,
+            self.institution_figure,
+            self.institution_ax,
+            self.institution_canvas,
+        ) = self.create_chart_card("Concerti per istituzione")
+
+        charts_layout.addWidget(monthly_card, 1)
+        charts_layout.addWidget(institution_card, 1)
+
+        self.charts_container = QWidget()
+        self.charts_container.setLayout(charts_layout)
+
+        self.update_filters()
+
+        ### Table ###
+        table_label = QLabel("Ultimi 20 concerti")
+        table_label.setObjectName("sectionHeading")
 
         # Latest concerts
         self.table = QTableView()
@@ -53,9 +196,72 @@ class DashboardPage(QWidget):
 
         self._columns_initialized = False
 
-        # Build layout
-        layout.addWidget(self.table)
-        layout.addStretch()
+        table_container = QVBoxLayout()
+        table_container.setSpacing(10)
+        table_container.addWidget(table_label)
+        table_container.addWidget(self.table)
+
+        ### Layout ###
+        layout.addWidget(self.filters_container)
+        layout.addWidget(self.statistics_container)
+        layout.addWidget(self.charts_container)
+        layout.addLayout(table_container)
+
+        # Ensure the minimum width includes all dashboard setions
+        layout.activate()
+        self.setMinimumWidth(layout.minimumSize().width())
+
+    @staticmethod
+    def normalize_institutions(institution):
+        if institution and institution.strip():
+            return institution.strip()
+
+        return "Non spacificata"
+
+    def update_section_heihgts(self):
+        sections = (
+            self.filters_container,
+            self.statistics_container,
+            self.charts_container,
+        )
+
+        # Make sure Qt has calculated the layouts
+        self.ensurePolished()
+        self.layout().activate()
+
+        for section in sections:
+            section.ensurePolished()
+            section.layout().activate()
+
+            section.setFixedHeight(section.sizeHint().height())
+
+        # Update the main window minimum height
+        window = self.window()
+        if hasattr(window, "update_window_minimum_size"):
+            window.update_window_minimum_size()
+
+    def update_section_width(self):
+        self.ensurePolished()
+
+        # Calculate the minimum width of each section
+        for section in (
+            self.filters_container,
+            self.statistics_container,
+            self.charts_container,
+        ):
+            section.ensurePolished()
+            section.layout().activate()
+
+        self.layout().activate()
+
+        # The main layout must account for all its contents
+        minimum_width = self.layout().minimumSize().width()
+
+        self.setMinimumWidth(minimum_width)
+
+        window = self.window()
+        if hasattr(window, "update_window_minimum_size"):
+            window.update_window_minimum_size()
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -63,6 +269,9 @@ class DashboardPage(QWidget):
         if not self._columns_initialized:
             QTimer.singleShot(0, self.adjust_column_width)
             self._columns_initialized = True
+
+        QTimer.singleShot(0, self.update_section_heihgts)
+        QTimer.singleShot(0, self.update_section_width)
 
     def adjust_column_width(self):
         # Width of the first six columns based on their content
@@ -77,3 +286,337 @@ class DashboardPage(QWidget):
 
         self.table.setColumnWidth(6, column_width)
         self.table.setColumnWidth(7, column_width)
+
+    def update_date_filters(self, *_):
+        self.refresh_institution_options()
+        self.update_filters()
+
+    def refresh_institution_options(self):
+        selected_year = self.year_combo.currentData()
+        selected_month = self.month_combo.currentData()
+
+        if selected_year is not None:
+            selected_year = str(selected_year)
+
+        available_institutions = set()
+
+        for concert in self.all_concerts:
+            if selected_year is not None and concert.date[:4] != selected_year:
+                continue
+
+            if selected_month is not None and int(concert.date[5:7]) != selected_month:
+                continue
+
+            institution = self.normalize_institutions(concert.institution)
+
+            available_institutions.add(institution)
+
+        self.institution_filter.set_options(available_institutions)
+
+    def update_filters(self, *_):
+        # Select filter values
+        selected_year = self.year_combo.currentData()
+        selected_month = self.month_combo.currentData()
+        selected_institutions = set(self.institution_filter.selected_values())
+
+        if selected_year is not None:
+            selected_year = str(selected_year)
+
+        # Apply filters
+        filtered_concerts = []
+        for concert in self.all_concerts:
+            if selected_year is not None and concert.date[:4] != selected_year:
+                continue
+
+            if selected_month is not None and int(concert.date[5:7]) != selected_month:
+                continue
+
+            institution = self.normalize_institutions(concert.institution)
+            if selected_institutions and institution not in selected_institutions:
+                continue
+
+            filtered_concerts.append(concert)
+
+        self.filtered_concerts = filtered_concerts
+        self.update_statistics()
+        self.update_monthly_chart()
+        self.update_institution_chart()
+
+    def reset_filters(self):
+        self.year_combo.setCurrentIndex(0)
+        self.month_combo.setCurrentIndex(0)
+        self.institution_filter.clear()
+
+    def update_statistics(self):
+        statistics = compute_statistics(self.filtered_concerts)
+
+        self.event_count_value.setText(str(statistics["event_count"]))
+        self.total_price_value.setText(f"{statistics['total_price']:.2f} €")
+
+        average_price = statistics["average_price"]
+
+        if average_price is None:
+            self.average_price_value.setText("—")
+        else:
+            self.average_price_value.setText(f"{average_price:.2f} €")
+
+    def create_stat_card(self, title):
+        card = QFrame()
+        card.setObjectName("statCard")
+
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(16, 12, 16, 12)
+        card_layout.setSpacing(6)
+
+        title_label = QLabel(title)
+        title_label.setObjectName("statTitle")
+
+        value_label = QLabel("—")
+        value_label.setObjectName("statValue")
+
+        card_layout.addWidget(title_label)
+        card_layout.addWidget(value_label)
+
+        return card, value_label
+
+    def create_chart_card(self, title):
+        card = QFrame()
+        card.setObjectName("chartCard")
+
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(16, 12, 16, 12)
+        card_layout.setSpacing(10)
+
+        title_label = QLabel(title)
+        title_label.setObjectName("chartTitle")
+        card_layout.addWidget(title_label)
+
+        figure = Figure(figsize=(6, 3.2), dpi=100)
+        figure.patch.set_alpha(0)
+
+        ax = figure.add_subplot(111)
+        ax.set_facecolor("none")
+
+        canvas = FigureCanvasQTAgg(figure)
+        canvas.setMinimumSize(320, 320)
+        canvas.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding,
+        )
+        canvas.setStyleSheet("background: transparent;")
+        canvas.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        canvas.setAutoFillBackground(False)
+
+        card_layout.addWidget(canvas, 1)
+
+        card.setMinimumWidth(352)
+
+        return card, figure, ax, canvas
+
+    def update_monthly_chart(self):
+        self.monthly_ax.clear()
+
+        statistics = compute_monthly_statistics(self.filtered_concerts)
+
+        ax = self.monthly_ax
+
+        text_color = self.palette().color(QPalette.ColorRole.Text).name()
+
+        if not statistics:
+            ax.text(
+                0.5,
+                0.5,
+                "Nessun dato disponibile",
+                ha="center",
+                va="center",
+                color=text_color,
+                fontsize=12,
+                transform=ax.transAxes,
+            )
+            self.monthly_canvas.draw_idle()
+            return
+
+        months = list(statistics.keys())
+        values = list(statistics.values())
+
+        month_names = [
+            "Gen",
+            "Feb",
+            "Mar",
+            "Apr",
+            "Mag",
+            "Giu",
+            "Lug",
+            "Ago",
+            "Set",
+            "Ott",
+            "Nov",
+            "Dic",
+        ]
+
+        labels = [f"{month_names[int(month[5:7]) - 1]} {month[:4]}" for month in months]
+
+        accent = self.palette().color(QPalette.ColorRole.Highlight).name()
+
+        bars = ax.bar(
+            labels,
+            values,
+            color=accent,
+            width=0.65,
+            zorder=3,
+        )
+
+        # Labels above each bar
+        for bar, value in zip(bars, values):
+            ax.annotate(
+                f"{value:.0f} €",
+                xy=(
+                    bar.get_x() + bar.get_width() / 2,
+                    bar.get_height(),
+                ),
+                xytext=(0, 7),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                color=text_color,
+                fontsize=9,
+            )
+
+        ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f} €"))
+
+        ax.tick_params(
+            axis="x",
+            labelrotation=0,
+        )
+
+        self.style_chart_axes(ax)
+
+        ax.grid(axis="x", visible=False)
+
+        ax.margins(y=0.20)  # Space for labels above bars
+
+        self.monthly_figure.subplots_adjust(
+            left=0.12,
+            right=0.97,
+            top=0.90,
+            bottom=0.16,
+        )
+
+        self.monthly_canvas.draw_idle()
+
+    def update_institution_chart(self):
+        self.institution_ax.clear()
+
+        statistics = compute_institution_statistics(self.filtered_concerts)
+
+        ax = self.institution_ax
+
+        text_color = self.palette().color(QPalette.ColorRole.Text).name()
+
+        if not statistics:
+            ax.text(
+                0.5,
+                0.5,
+                "Nessun dato disponibile",
+                ha="center",
+                va="center",
+                color=text_color,
+                fontsize=12,
+                transform=ax.transAxes,
+            )
+            self.institution_canvas.draw_idle()
+            return
+
+        sorted_statistics = sorted(
+            statistics.items(),
+            key=lambda item: item[1],
+            reverse=True,
+        )
+
+        labels = []
+        values = []
+
+        for institution, count in sorted_statistics[:6]:
+            labels.append(institution)
+            values.append(count)
+
+        other_count = sum(count for _, count in sorted_statistics[6:])
+
+        if other_count:
+            labels.append("Altre")
+            values.append(other_count)
+
+        colors = [
+            "#7898B8",  # Blu polvere
+            "#8DAF9B",  # Verde salvia
+            "#C58F82",  # Terracotta
+            "#A69ABB",  # Lavanda
+            "#C5AD78",  # Ocra
+            "#78AAA9",  # Turchese
+            "#C18F9F",  # Rosa antico
+        ][: len(values)]
+
+        wedges, _, _ = ax.pie(
+            values,
+            colors=colors,
+            startangle=90,
+            counterclock=False,
+            radius=0.95,
+            autopct=lambda pct: f"{pct:.0f}%" if pct >= 5 else "",
+            pctdistance=0.78,
+            wedgeprops={
+                "width": 0.38,
+                "edgecolor": "none",
+            },
+            textprops={
+                "fontsize": 10,
+                "color": text_color,
+                "fontweight": "bold",
+            },
+        )
+
+        ax.set_position([0.02, 0.08, 0.55, 0.84])
+
+        legend = ax.legend(
+            wedges,
+            [f"{label} ({value})" for label, value in zip(labels, values)],
+            loc="center left",
+            bbox_to_anchor=(1.05, 0.5),
+            frameon=False,
+            fontsize=10,
+            labelspacing=1.5,
+            handlelength=1.5,
+            handletextpad=0.8,
+            borderaxespad=0,
+        )
+
+        for text in legend.get_texts():
+            text.set_color(text_color)
+
+        self.institution_canvas.draw_idle()
+
+    def style_chart_axes(self, ax):
+        dark_mode = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
+
+        if dark_mode:
+            text_color = "#dedede"
+            grid_color = "#596273"
+        else:
+            text_color = "#454545"
+            grid_color = "#a0a0a0"
+
+        for spine in ax.spines.values():
+            spine.set_visible(False)
+
+        ax.tick_params(
+            axis="both",
+            colors=text_color,
+            labelsize=10,
+            length=0,
+            pad=8,
+        )
+
+        ax.yaxis.grid(True, color=grid_color, alpha=0.4, linewidth=0.8)
+
+        ax.xaxis.grid(False)
+        ax.set_axisbelow(True)

@@ -208,11 +208,6 @@ class MultiSelectComboBox(QWidget):
 
         return sorted(self._selected, key=str.casefold)
 
-    def search_edit(self):
-        """Return the current search text."""
-
-        return self.search_edit.text().strip()
-
     def set_selected_values(self, values):
         """Set selected options."""
 

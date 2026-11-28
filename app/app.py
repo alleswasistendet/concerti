@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt, QTimer
+from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -22,16 +22,6 @@ from .ArchivePage import ArchivePage
 from .ConcertDialog import ConcertDialog
 from .DashboardPage import DashboardPage
 from .theme import apply_theme, is_dark_mode
-
-
-class ResponsiveStackedWidget(QStackedWidget):
-    def minimumSizeHint(self):
-        current_widget = self.currentWidget()
-
-        if current_widget is None:
-            return QSize(0, 0)
-
-        return current_widget.minimumSize()
 
 
 class ConcertiApp(QMainWindow):
@@ -58,12 +48,12 @@ class ConcertiApp(QMainWindow):
         main_layout.setSpacing(0)
 
         # Sidebar
-        sidebar = QWidget()
-        sidebar.setFixedWidth(64)
+        self.sidebar = QWidget()
+        self.sidebar.setFixedWidth(64)
 
-        sidebar.setObjectName("sidebar")
+        self.sidebar.setObjectName("sidebar")
 
-        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout = QVBoxLayout(self.sidebar)
         sidebar_layout.setContentsMargins(6, 24, 6, 16)
 
         sidebar_layout.addSpacing(30)
@@ -72,7 +62,7 @@ class ConcertiApp(QMainWindow):
         self.navigation = QButtonGroup(self)
         self.navigation.setExclusive(True)  # No multiple button selection admitted
 
-        self.pages = ResponsiveStackedWidget()
+        self.pages = QStackedWidget()
 
         self.archive_page = ArchivePage()
         self.archive_page.edit_requested.connect(self.open_edit_concert_dialog)
@@ -125,10 +115,8 @@ class ConcertiApp(QMainWindow):
         self.navigation.button(0).setChecked(True)  # Set the default page
 
         # Window layout
-        main_layout.addWidget(sidebar)
+        main_layout.addWidget(self.sidebar)
         main_layout.addWidget(self.pages)
-
-        # QTimer.singleShot(0, self.archive_page.update_filter_panel_minimum_height)
 
     def create_page(self, title, description):
         page = QWidget()
@@ -150,7 +138,7 @@ class ConcertiApp(QMainWindow):
 
     def change_page(self, index):
         self.pages.setCurrentIndex(index)
-        self.update_window_minimum_height()
+        self.update_window_minimum_size()
 
     def open_new_concert_dialog(self):
         dialog = ConcertDialog(parent=self)
@@ -188,12 +176,28 @@ class ConcertiApp(QMainWindow):
                 )
                 dialog.exec()
 
-    def update_window_minimum_height(self):
+    def update_window_minimum_size(self):
         current_page = self.pages.currentWidget()
 
-        window_chrome = self.height() - self.centralWidget().height()
+        page_minimum = current_page.minimumSizeHint()
 
-        self.setMinimumHeight(current_page.minimumSizeHint().height() + window_chrome)
+        # Minimum width
+        central_layout = self.centralWidget().layout()
+        central_minimum = central_layout.minimumSize()
+
+        # Include the current page minimum
+        minimum_width = max(
+            central_minimum.width(),
+            page_minimum.width() + self.sidebar.width(),
+        )
+
+        # Minimum height
+        minimum_height = page_minimum.height()
+
+        self.setMinimumSize(
+            minimum_width,
+            minimum_height,
+        )
 
     def closeEvent(self, event):
         self.settings.setValue("window/geometry", self.saveGeometry())

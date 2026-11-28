@@ -124,6 +124,41 @@ def get_stylesheet(dark: bool) -> str:
             background-color: {colors["sidebar_checked"]};
         }}
 
+        /* Statistics cards */
+        QFrame#statCard {{
+            background-color: {colors["alternate"]};
+            border: 1px solid {colors["border"]};
+            border-radius: 8px;
+        }}
+
+        /* Statistics card title */
+        QLabel#statTitle {{
+            color: {colors["disabled"]};
+            font-size: 14px;
+            font-weight: 500;
+        }}
+
+        /* Statistics card value */
+        QLabel#statValue {{
+            color: {colors["text"]};
+            font-size: 28px;
+            font-weight: 600;
+        }}
+
+        QFrame#chartCard {{
+            background-color: {colors["alternate"]};
+            border: 1px solid {colors["border"]};
+            border-radius: 8px;
+        }}
+
+        QLabel#chartTitle {{
+            color: {colors["text"]};
+            font-size: 15px;
+            font-weight: 600;
+            background-color: transparent;
+            border: none;
+        }}
+
         /* Date fields */
         QDateEdit {{
             background-color: {colors["button"]};

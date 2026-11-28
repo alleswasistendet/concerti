@@ -99,7 +99,6 @@ class ArchivePage(QWidget):
         self.year_combo.addItem("Anno", None)
 
         years = {int(concert.date[:4]) for _, concert in self.model.concerts}
-        years.add(QDate.currentDate().year())
 
         self.month_combo = QComboBox()
         self.month_combo.addItem("Tutti i mesi", None)
@@ -689,7 +688,7 @@ class ArchivePage(QWidget):
         window = self.window()
 
         if window.pages.currentWidget() is self:
-            window.update_window_minimum_height()
+            window.update_window_minimum_size()
 
     def compute_statistics(self):
         concerts = [
