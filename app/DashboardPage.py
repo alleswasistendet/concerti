@@ -1,7 +1,7 @@
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -225,6 +225,7 @@ class DashboardPage(QWidget):
 
         return "Non spacificata"
 
+    ### Geometry ###
     def update_section_heihgts(self):
         sections = (
             self.filters_container,
@@ -294,6 +295,7 @@ class DashboardPage(QWidget):
         self.table.setColumnWidth(6, column_width)
         self.table.setColumnWidth(7, column_width)
 
+    ### Filters ###
     def update_date_filters(self, *_):
         self.refresh_institution_options()
         self.update_filters()
@@ -354,6 +356,7 @@ class DashboardPage(QWidget):
         self.month_combo.setCurrentIndex(0)
         self.institution_filter.clear()
 
+    ### Statistics ###
     def update_statistics(self):
         statistics = compute_statistics(self.filtered_concerts)
 
@@ -386,6 +389,7 @@ class DashboardPage(QWidget):
 
         return card, value_label
 
+    ### Charts ###
     def create_chart_card(self, title):
         card = QFrame()
         card.setObjectName("chartCard")
@@ -398,7 +402,7 @@ class DashboardPage(QWidget):
         title_label.setObjectName("chartTitle")
         card_layout.addWidget(title_label)
 
-        figure = Figure(figsize=(6, 3.2), dpi=100)
+        figure = Figure(figsize=(6, 3.5), dpi=100)
         figure.patch.set_alpha(0)
 
         ax = figure.add_subplot(111)
@@ -421,6 +425,8 @@ class DashboardPage(QWidget):
         return card, figure, ax, canvas
 
     def update_monthly_chart(self):
+        self._stop_chart_animation("monthly_animation_timer")
+
         self.monthly_ax.clear()
 
         statistics = compute_monthly_statistics(self.filtered_concerts)
@@ -430,6 +436,8 @@ class DashboardPage(QWidget):
         text_color = self.palette().color(QPalette.ColorRole.Text).name()
 
         if not statistics:
+            ax.set_axis_off()
+            ax.set_position([0, 0, 1, 1])
             ax.text(
                 0.5,
                 0.5,
@@ -442,6 +450,8 @@ class DashboardPage(QWidget):
             )
             self.monthly_canvas.draw_idle()
             return
+
+        ax.set_axis_on()
 
         months = list(statistics.keys())
         values = list(statistics.values())
@@ -467,19 +477,20 @@ class DashboardPage(QWidget):
 
         bars = ax.bar(
             labels,
-            values,
+            [0] * len(values),
             color=accent,
             width=0.65,
             zorder=3,
         )
 
         # Labels above each bar
+        annotations = []
         for bar, value in zip(bars, values):
-            ax.annotate(
+            annotation = ax.annotate(
                 f"{value:.0f} €",
                 xy=(
                     bar.get_x() + bar.get_width() / 2,
-                    bar.get_height(),
+                    0,
                 ),
                 xytext=(0, 7),
                 textcoords="offset points",
@@ -488,6 +499,7 @@ class DashboardPage(QWidget):
                 color=text_color,
                 fontsize=9,
             )
+            annotations.append(annotation)
 
         ax.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f} €"))
 
@@ -509,9 +521,31 @@ class DashboardPage(QWidget):
             bottom=0.16,
         )
 
-        self.monthly_canvas.draw_idle()
+        max_value = max(values, default=0)
+        ax.set_ylim(0, max_value * 1.25 if max_value > 0 else 1)
+
+        def animate(progress):
+            for bar, annotation, value in zip(
+                bars,
+                annotations,
+                values,
+            ):
+                height = value * progress
+
+                bar.set_height(height)
+
+                annotation.xy = (
+                    bar.get_x() + bar.get_width() / 2,
+                    height,
+                )
+
+            self.monthly_canvas.draw_idle()
+
+        self._animate_chart("monthly_animation_timer", animate)
 
     def update_institution_chart(self):
+        self._stop_chart_animation("institution_animation_timer")
+
         self.institution_ax.clear()
 
         statistics = compute_institution_statistics(self.filtered_concerts)
@@ -521,6 +555,8 @@ class DashboardPage(QWidget):
         text_color = self.palette().color(QPalette.ColorRole.Text).name()
 
         if not statistics:
+            ax.set_axis_off()
+            ax.set_position([0, 0, 1, 1])
             ax.text(
                 0.5,
                 0.5,
@@ -533,6 +569,8 @@ class DashboardPage(QWidget):
             )
             self.institution_canvas.draw_idle()
             return
+
+        ax.set_axis_on()
 
         sorted_statistics = sorted(
             statistics.items(),
@@ -563,7 +601,7 @@ class DashboardPage(QWidget):
             "#C18F9F",  # Rosa antico
         ][: len(values)]
 
-        wedges, _, _ = ax.pie(
+        wedges, _, autotexts = ax.pie(
             values,
             colors=colors,
             startangle=90,
@@ -581,6 +619,9 @@ class DashboardPage(QWidget):
                 "fontweight": "bold",
             },
         )
+
+        for artist in [*wedges, *autotexts]:
+            artist.set_alpha(0)
 
         ax.set_position([0.02, 0.08, 0.55, 0.84])
 
@@ -600,7 +641,13 @@ class DashboardPage(QWidget):
         for text in legend.get_texts():
             text.set_color(text_color)
 
-        self.institution_canvas.draw_idle()
+        def animate(progress):
+            for artist in [*wedges, *autotexts]:
+                artist.set_alpha(progress)
+
+            self.institution_canvas.draw_idle()
+
+        self._animate_chart("institution_animation_times", animate)
 
     def style_chart_axes(self, ax):
         dark_mode = self.palette().color(QPalette.ColorRole.Window).lightness() < 128
@@ -627,6 +674,43 @@ class DashboardPage(QWidget):
 
         ax.xaxis.grid(False)
         ax.set_axisbelow(True)
+
+    def _stop_chart_animation(self, timer_name):
+        timer = getattr(self, timer_name, None)
+
+        if timer is not None:
+            timer.stop()
+            timer.deleteLater()
+            setattr(self, timer_name, None)
+
+    def _animate_chart(self, timer_name, update_callback):
+        self._stop_chart_animation(timer_name)
+
+        timer = QTimer(self)
+        elapsed = QElapsedTimer()
+        elapsed.start()
+
+        duration = 400
+
+        def update():
+            progress = min(elapsed.elapsed() / duration, 1.0)
+
+            # Ease out cubic
+            eased = 1 - (1 - progress) ** 3
+
+            update_callback(eased)
+
+            if progress >= 1:
+                timer.stop()
+                timer.deleteLater()
+                setattr(self, timer_name, None)
+
+        setattr(self, timer_name, timer)
+
+        timer.timeout.connect(update)
+        timer.start(16)
+
+        update()
 
     def reload_concerts(self):
         self.concerts = get_latest_concerts(20)

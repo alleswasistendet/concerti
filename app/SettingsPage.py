@@ -82,8 +82,8 @@ class SettingsPage(QWidget):
         typologies_button.clicked.connect(self.open_typologies_dialog)
 
         typologies_layout.addLayout(typologies_text)
-        typologies_layout.addStretch()
         typologies_layout.addWidget(typologies_button)
+        typologies_layout.addStretch()
 
         layout.addLayout(typologies_layout)
         layout.addStretch(4)
