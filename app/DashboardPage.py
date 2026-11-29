@@ -4,6 +4,7 @@ from matplotlib.ticker import FuncFormatter
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -111,6 +112,7 @@ class DashboardPage(QWidget):
         filters_layout.addWidget(self.reset_filters_button, 0)
 
         filters_container_layout = QVBoxLayout()
+        filters_container_layout.setContentsMargins(0, 0, 0, 0)
         filters_container_layout.setSpacing(10)
         filters_container_layout.addWidget(filters_label)
         filters_container_layout.addLayout(filters_layout)
@@ -149,7 +151,8 @@ class DashboardPage(QWidget):
 
         ### Charts ###
         charts_layout = QHBoxLayout()
-        charts_layout.setSpacing(12)
+        charts_layout.setContentsMargins(0, 0, 0, 0)
+        charts_layout.setSpacing(14)
 
         monthly_card, self.monthly_figure, self.monthly_ax, self.monthly_canvas = (
             self.create_chart_card("Spesa mensile")
@@ -178,6 +181,9 @@ class DashboardPage(QWidget):
         self.model = ConcertTableModel(self.concerts)
         self.table.setModel(self.model)
 
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+
         # Header
         header = self.table.horizontalHeader()
 
@@ -198,6 +204,7 @@ class DashboardPage(QWidget):
 
         table_container = QVBoxLayout()
         table_container.setSpacing(10)
+        table_container.setContentsMargins(0, 0, 0, 0)
         table_container.addWidget(table_label)
         table_container.addWidget(self.table)
 

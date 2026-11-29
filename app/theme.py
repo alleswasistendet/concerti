@@ -32,19 +32,45 @@ DARK_COLORS = {
 def is_dark_mode() -> bool:
     """Check if GNOME is using dark mode."""
 
-    result = subprocess.run(
-        [
-            "gsettings",
-            "get",
-            "org.gnome.desktop.interface",
-            "color-scheme",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    try:
+        result = subprocess.run(
+            [
+                "gsettings",
+                "get",
+                "org.gnome.desktop.interface",
+                "color-scheme",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout.strip().strip("'") == "prefer-dark"
+    except (subprocess.SubprocessError, FileNotFoundError):
+        return False
 
-    return result.stdout.strip().strip("'") == "prefer-dark"
+
+def get_dark_mode(theme_mode: str = "system") -> bool:
+    """Determine whether the application should use dark mode."""
+    if theme_mode == "dark":
+        return True
+    if theme_mode == "light":
+        return False
+
+    return is_dark_mode()
+
+
+def apply_theme(app: QApplication, theme_mode: str = "system") -> None:
+    """Apply a palette in line with GNOME mode."""
+    dark = get_dark_mode(theme_mode)
+    colors = DARK_COLORS if dark else LIGHT_COLORS
+
+    palette = QPalette()
+
+    for role, color in colors.items():
+        palette.setColor(role, QColor(color))
+
+    app.setPalette(palette)
+    app.setStyleSheet(get_stylesheet(dark))
 
 
 def get_stylesheet(dark: bool) -> str:
@@ -374,17 +400,3 @@ def get_stylesheet(dark: bool) -> str:
             background-color: {colors["button_hover"]};
         }}
     """
-
-
-def apply_theme(app: QApplication) -> None:
-    """Apply a palette in line with GNOME mode."""
-
-    colors = DARK_COLORS if is_dark_mode() else LIGHT_COLORS
-
-    palette = QPalette()
-
-    for role, color in colors.items():
-        palette.setColor(role, QColor(color))
-
-    app.setPalette(palette)
-    app.setStyleSheet(get_stylesheet(is_dark_mode()))

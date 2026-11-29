@@ -21,7 +21,8 @@ from .AlertDialog import AlertDialog
 from .ArchivePage import ArchivePage
 from .ConcertDialog import ConcertDialog
 from .DashboardPage import DashboardPage
-from .theme import apply_theme, is_dark_mode
+from .SettingsPage import SettingsPage
+from .theme import apply_theme, get_dark_mode
 
 
 class ConcertiApp(QMainWindow):
@@ -29,6 +30,8 @@ class ConcertiApp(QMainWindow):
         super().__init__()
 
         self.settings = QSettings("PythonConcerti", "Concerti")
+        self.theme_mode = self.settings.value("appearance/theme", "system", type=str)
+        self.dark_mode = get_dark_mode(self.theme_mode)
 
         geometry = self.settings.value("window/geometry")
 
@@ -50,7 +53,6 @@ class ConcertiApp(QMainWindow):
         # Sidebar
         self.sidebar = QWidget()
         self.sidebar.setFixedWidth(64)
-
         self.sidebar.setObjectName("sidebar")
 
         sidebar_layout = QVBoxLayout(self.sidebar)
@@ -69,25 +71,28 @@ class ConcertiApp(QMainWindow):
 
         self.dashboard_page = DashboardPage()
 
+        self.settings_page = SettingsPage(self.theme_mode)
+        self.settings_page.theme_changed.connect(self.change_theme)
+
         sections = [
-            ("Dashboard", self.dashboard_page),
-            ("Archivio", self.archive_page),
+            ("Dashboard", self.dashboard_page, "layout-dashboard"),
+            ("Archivio", self.archive_page, "archive"),
         ]
 
-        icon_theme = "dark" if is_dark_mode() else "light"
-        icon_path = Path(__file__).resolve().parent / "icons"
-        icons = [
-            icon_path / f"layout-dashboard-{icon_theme}.svg",
-            icon_path / f"archive-{icon_theme}.svg",
-        ]
+        self.icon_path = Path(__file__).resolve().parent / "icons"
+        self.sidebar_icon_buttons = {}
 
-        for index, (name, page) in enumerate(sections):
+        icon_theme = "dark" if self.dark_mode else "light"
+
+        for index, (name, page, icon_name) in enumerate(sections):
             button = QPushButton()
             button.setCheckable(True)
             button.setFixedSize(48, 48)
-            button.setIcon(QIcon(str(icons[index])))
+            button.setIcon(QIcon(str(self.icon_path / f"{icon_name}-{icon_theme}.svg")))
             button.setIconSize(QSize(24, 24))
             button.setToolTip(name)
+
+            self.sidebar_icon_buttons[button] = icon_name
 
             self.navigation.addButton(button, index)
             sidebar_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -95,19 +100,41 @@ class ConcertiApp(QMainWindow):
             self.pages.addWidget(page)
 
         # New event button
-        self.new_concert_button = QPushButton("")
+        self.new_concert_button = QPushButton()
         self.new_concert_button.setFixedSize(48, 48)
         self.new_concert_button.setIcon(
-            QIcon(str(icon_path / f"plus-{icon_theme}.svg"))
+            QIcon(str(self.icon_path / f"plus-{icon_theme}.svg"))
         )
         self.new_concert_button.setIconSize(QSize(24, 24))
         self.new_concert_button.setToolTip("Nuovo evento")
         self.new_concert_button.clicked.connect(self.open_new_concert_dialog)
+
+        self.sidebar_icon_buttons[self.new_concert_button] = "plus"
+
         sidebar_layout.addWidget(
             self.new_concert_button, alignment=Qt.AlignmentFlag.AlignCenter
         )
 
         sidebar_layout.addStretch()
+
+        # Settings button
+        settings_button = QPushButton()
+        settings_button.setCheckable(True)
+        settings_button.setFixedSize(48, 48)
+        settings_button.setIcon(
+            QIcon(str(self.icon_path / f"settings-{icon_theme}.svg"))
+        )
+        settings_button.setIconSize(QSize(24, 24))
+        settings_button.setToolTip("Impostazioni")
+
+        self.sidebar_icon_buttons[settings_button] = "settings"
+
+        self.navigation.addButton(settings_button, 2)
+        sidebar_layout.addWidget(
+            settings_button, alignment=Qt.AlignmentFlag.AlignCenter
+        )
+
+        self.pages.addWidget(self.settings_page)
 
         # Link between navigation and pages
         self.navigation.idClicked.connect(self.change_page)
@@ -138,6 +165,7 @@ class ConcertiApp(QMainWindow):
 
     def change_page(self, index):
         self.pages.setCurrentIndex(index)
+        self.new_concert_button.setEnabled(index != 2)
         self.update_window_minimum_size()
 
     def open_new_concert_dialog(self):
@@ -178,6 +206,24 @@ class ConcertiApp(QMainWindow):
                 )
                 dialog.exec()
 
+    def update_sidebar_icons(self, dark: bool):
+        icon_theme = "dark" if dark else "light"
+
+        for button, icon_name in self.sidebar_icon_buttons.items():
+            button.setIcon(QIcon(str(self.icon_path / f"{icon_name}-{icon_theme}.svg")))
+
+    def change_theme(self, theme_mode: str):
+        self.theme_mode = theme_mode
+
+        self.settings.setValue("appearance/theme", theme_mode)
+
+        app = QApplication.instance()
+        apply_theme(app, theme_mode)
+
+        self.dark_mode = get_dark_mode(theme_mode)
+
+        self.update_sidebar_icons(self.dark_mode)
+
     def update_window_minimum_size(self):
         current_page = self.pages.currentWidget()
 
@@ -208,7 +254,11 @@ class ConcertiApp(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    apply_theme(app)
+
+    settings = QSettings("PythonConcerti", "Concerti")
+    theme_mode = settings.value("appearance/theme", "system", type=str)
+
+    apply_theme(app, theme_mode)
 
     window = ConcertiApp()
     window.show()
