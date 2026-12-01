@@ -253,6 +253,10 @@ class ConcertiApp(QMainWindow):
 
 
 if __name__ == "__main__":
+    import os
+
+    os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+
     app = QApplication(sys.argv)
 
     settings = QSettings("PythonConcerti", "Concerti")

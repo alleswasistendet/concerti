@@ -1,8 +1,9 @@
-import json
+from pathlib import Path
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -10,6 +11,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from database.database import get_concerts
+from database.excel_service import export_concerts_to_excel
+
+from .AlertDialog import AlertDialog
 from .TypologiesDialog import TypologiesDialog
 
 
@@ -65,6 +70,7 @@ class SettingsPage(QWidget):
         data_label.setObjectName("sectionHeading")
         layout.addWidget(data_label)
 
+        # Typologies edit
         typologies_layout = QHBoxLayout()
         typologies_layout.setSpacing(16)
 
@@ -86,6 +92,33 @@ class SettingsPage(QWidget):
         typologies_layout.addStretch()
 
         layout.addLayout(typologies_layout)
+
+        layout.addStretch(1)
+
+        # Excel export
+        export_layout = QHBoxLayout()
+        export_layout.setSpacing(16)
+
+        export_text = QVBoxLayout()
+
+        export_title = QLabel("Esporta concerti")
+        export_description = QLabel(
+            "Esporta tutti gli eventi dell'Archivio in un file Excel."
+        )
+        export_description.setObjectName("secondaryText")
+
+        export_text.addWidget(export_title)
+        export_text.addWidget(export_description)
+
+        export_button = QPushButton("Esporta Excel")
+        export_button.clicked.connect(self.export_excel)
+
+        export_layout.addLayout(export_text)
+        export_layout.addWidget(export_button)
+        export_layout.addStretch()
+
+        layout.addLayout(export_layout)
+
         layout.addStretch(4)
 
     def on_theme_changed(self):
@@ -93,4 +126,37 @@ class SettingsPage(QWidget):
 
     def open_typologies_dialog(self):
         dialog = TypologiesDialog(self)
+        dialog.exec()
+
+    def export_excel(self):
+        file_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Esporta concerti",
+            str(Path.home() / "concerti.xlsx"),
+            "File Excel (*xlsx)",
+        )
+
+        if not file_path:
+            return
+
+        if not file_path.lower().endswith(".xlsx"):
+            file_path += "xlsx"
+
+        try:
+            concerts = [concert for _, concert in get_concerts()]
+            export_concerts_to_excel(concerts, file_path)
+        except Exception as error:
+            dialog = AlertDialog(
+                "Errore durante l'esportazione",
+                f"Non è stato possibile esportare i concrti.\n\n{error}",
+                parent=self,
+            )
+            dialog.exec()
+            return
+
+        dialog = AlertDialog(
+            "Esportazione completata",
+            f"Il file Excel è stato salvato correttamente:\n\n{file_path}",
+            parent=self,
+        )
         dialog.exec()
