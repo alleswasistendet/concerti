@@ -17,13 +17,13 @@ LIGHT_COLORS = {
 }
 
 DARK_COLORS = {
-    QPalette.ColorRole.Window: "#242424",
-    QPalette.ColorRole.WindowText: "#ffffff",
-    QPalette.ColorRole.Base: "#1e1e1e",
-    QPalette.ColorRole.AlternateBase: "#303030",
-    QPalette.ColorRole.Text: "#ffffff",
-    QPalette.ColorRole.Button: "#303030",
-    QPalette.ColorRole.ButtonText: "#ffffff",
+    QPalette.ColorRole.Window: "#222225",
+    QPalette.ColorRole.WindowText: "#f5f5f5",
+    QPalette.ColorRole.Base: "#1d1d20",
+    QPalette.ColorRole.AlternateBase: "#2b2b30",
+    QPalette.ColorRole.Text: "#f5f5f5",
+    QPalette.ColorRole.Button: "#2b2b30",
+    QPalette.ColorRole.ButtonText: "#f5f5f5",
     QPalette.ColorRole.Highlight: "#777f8c",
     QPalette.ColorRole.HighlightedText: "#ffffff",
 }
@@ -77,18 +77,19 @@ def get_stylesheet(dark: bool) -> str:
     """Return the application stylesheet for the active theme."""
 
     colors = {
-        "background": "#242424" if dark else "#f6f5f4",
-        "surface": "#1e1e1e" if dark else "#ffffff",
-        "alternate": "#303030" if dark else "#f0efed",
-        "text": "#ffffff" if dark else "#242424",
-        "border": "#454545" if dark else "#d5d4d2",
-        "button": "#303030" if dark else "#e8e7e5",
-        "button_hover": "#414141" if dark else "#deddda",
-        "sidebar": "#242424" if dark else "#eeedeb",
-        "sidebar_border": "#383838" if dark else "#d5d4d2",
-        "sidebar_text": "#dedede" if dark else "#454545",
-        "sidebar_hover": "#353535" if dark else "#deddda",
-        "sidebar_checked": "#404040" if dark else "#d5d4d2",
+        "background": "#222225" if dark else "#f6f5f4",
+        "surface": "#222225" if dark else "#ffffff",
+        "alternate": "#2b2b30" if dark else "#f0efed",
+        "text": "#f5f5f5" if dark else "#242424",
+        "secondary_text": "#b8b8be" if dark else "#777777",
+        "border": "#45454b" if dark else "#d5d4d2",
+        "button": "#2b2b30" if dark else "#e8e7e5",
+        "button_hover": "#35353b" if dark else "#deddda",
+        "sidebar": "#2b2b30" if dark else "#eeedeb",
+        "sidebar_border": "#45454b" if dark else "#d5d4d2",
+        "sidebar_text": "#e5e5e8" if dark else "#454545",
+        "sidebar_hover": "#35353b" if dark else "#deddda",
+        "sidebar_checked": "#414147" if dark else "#d5d4d2",
         "accent": "#777f8c",
         "accent_text": "#ffffff",
         "disabled": "#888888",
@@ -105,13 +106,21 @@ def get_stylesheet(dark: bool) -> str:
             color: {colors["text"]};
         }}
 
+        /* Section heading */
+        QLabel#sectionHeading {{
+            font-size: 15px;
+            font-weight: 600;
+            color: {colors["text"]};
+            padding-bottom: 6px;
+        }}
+
         /* General buttons */
         QPushButton {{
             background-color: {colors["button"]};
             color: {colors["text"]};
             border: 1px solid {colors["border"]};
-            border-radius: 5px;
-            padding: 6px 10px;
+            border-radius: 7px;
+            padding: 6px 12px;
         }}
 
         QPushButton:hover {{
@@ -183,6 +192,70 @@ def get_stylesheet(dark: bool) -> str:
             font-weight: 600;
             background-color: transparent;
             border: none;
+        }}
+
+        /* Text input fields */
+        QLineEdit,
+        QTextEdit,
+        QPlainTextEdit,
+        QSpinBox,
+        QDoubleSpinBox {{
+            background-color: {colors["surface"]};
+            color: {colors["text"]};
+            border: 1px solid {colors["border"]};
+            border-radius: 6px;
+            padding: 5px 8px;
+            selection-background-color: {colors["accent"]};
+            selection-color: {colors["accent_text"]};
+        }}
+
+        QLineEdit:hover,
+        QTextEdit:hover,
+        QPlainTextEdit:hover,
+        QSpinBox:hover,
+        QDoubleSpinBox:hover {{
+            border-color: {colors["secondary_text"]};
+        }}
+
+        QLineEdit:focus,
+        QTextEdit:focus,
+        QPlainTextEdit:focus,
+        QSpinBox:focus,
+        QDoubleSpinBox:focus {{
+            border: 1px solid {colors["accent"]};
+        }}
+
+        QLineEdit:disabled,
+        QTextEdit:disabled,
+        QPlainTextEdit:disabled,
+        QSpinBox:disabled,
+        QDoubleSpinBox:disabled {{
+            color: {colors["disabled"]};
+        }}
+
+        /* Context menus */
+        QMenu {{
+            background-color: {colors["sidebar"]};
+            color: {colors["text"]};
+            border: 1px solid {colors["border"]};
+            border-radius: 8px;
+            padding: 5px;
+        }}
+
+        QMenu::item {{
+            padding: 7px 24px;
+            border-radius: 5px;
+        }}
+
+        QMenu::item:selected {{
+            background-color: {colors["sidebar_hover"]};
+            color: {colors["text"]};
+        }}
+
+        QMenu::separator {{
+            height: 1px;
+            background-color: {colors["border"]};
+            margin: 5px 8px;
         }}
 
         /* Date fields */

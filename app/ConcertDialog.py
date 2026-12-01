@@ -1,12 +1,13 @@
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, QLocale, Qt
+from PySide6.QtGui import QDoubleValidator
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
     QDateEdit,
     QDialog,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPushButton,
     QTextEdit,
@@ -61,11 +62,23 @@ class ConcertDialog(QDialog):
         self.title_edit = QLineEdit()
 
         # Price
-        self.price_edit = QDoubleSpinBox()
-        self.price_edit.setDecimals(2)
-        self.price_edit.setRange(0, 99999.99)
-        self.price_edit.setValue(0.0)
-        self.price_edit.setSuffix(" €")
+        self.price_edit = QLineEdit()
+        self.price_edit.setPlaceholderText("0.00")
+
+        validator = QDoubleValidator(0.0, 99999.99, 2, self.price_edit)
+        validator.setLocale(QLocale(QLocale.Language.C))
+        validator.setNotation(QDoubleValidator.Notation.StandardNotation)
+
+        self.price_edit.setValidator(validator)
+
+        self.price_edit.editingFinished.connect(self.format_price)
+
+        price_layout = QHBoxLayout()
+        price_layout.setSpacing(6)
+        price_layout.addWidget(self.price_edit)
+
+        euro_label = QLabel("€")
+        price_layout.addWidget(euro_label)
 
         # Typology
         self.typologies = load_typologies()
@@ -94,7 +107,7 @@ class ConcertDialog(QDialog):
         form.addRow("Data *", self.date_edit)
         form.addRow("Istituzione", self.institution_edit)
         form.addRow("Titolo *", self.title_edit)
-        form.addRow("Prezzo", self.price_edit)
+        form.addRow("Prezzo", price_layout)
         form.addRow("Tipologia", self.typology_edit)
         form.addRow("Sottotipologia", self.subtypology_edit)
         form.addRow("Programma", self.program_edit)
@@ -147,16 +160,23 @@ class ConcertDialog(QDialog):
         self.comment_edit.setPlainText(concert.comment or "")
 
     def get_concert(self):
+        price_text = self.price_edit.text().strip()
         return Concert(
             date=self.date_edit.date().toString("yyyy-MM-dd"),
             title=self.title_edit.text().strip(),
             institution=self.institution_edit.currentText().strip() or None,
-            price=self.price_edit.value(),
+            price=float(price_text) if price_text else 0.0,
             typology=self.typology_edit.currentText().strip() or None,
             subtypology=self.subtypology_edit.currentText().strip() or None,
             program=self.program_edit.toPlainText().strip() or None,
             comment=self.comment_edit.toPlainText().strip() or None,
         )
+
+    def format_price(self):
+        text = self.price_edit.text().strip()
+
+        if text:
+            self.price_edit.setText(f"{float(text):.2f}")
 
     def validate_and_save(self):
         if not self.title_edit.text().strip():
