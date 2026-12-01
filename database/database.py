@@ -80,6 +80,66 @@ def add_concert(concert: Concert) -> int:
         return cursor.lastrowid
 
 
+def add_concerts(concerts: list[Concert]) -> int:
+    """Insert multiple concerts."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.executemany(
+            """
+            INSERT INTO concerts (
+                concert_date, institution, title, price, typology, subtypology, program, comment
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    concert.date,
+                    concert.institution,
+                    concert.title,
+                    concert.price,
+                    concert.typology,
+                    concert.subtypology,
+                    +concert.program,
+                    concert.comment,
+                )
+                for concert in concerts
+            ],
+        )
+
+        return cursor.rowcount
+
+
+def replace_concerts(concerts: list[Concert]) -> int:
+    """Replace all concerts in the database."""
+
+    with closing(get_connection()) as connection, connection:
+        connection.execute("DELETE FROM concerts")
+
+        connection.executemany(
+            """
+            INSERT INTO concerts (
+                concert_date, institution, title, price, typology, subtypology, program, comment
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    concert.date,
+                    concert.institution,
+                    concert.title,
+                    concert.price,
+                    concert.typology,
+                    concert.subtypology,
+                    +concert.program,
+                    concert.comment,
+                )
+                for concert in concerts
+            ],
+        )
+
+        return len(concerts)
+
+
 def get_concerts() -> list[tuple[int, Concert]]:
     """Return all concerts from the DB."""
 
