@@ -59,7 +59,7 @@ def normalize_text(value: str | None) -> str:
     return " ".join((value or "").split()).casefold()
 
 
-def get_duplicated_key(concert: Concert) -> tuple(str, str, str):
+def get_duplicated_key(concert: Concert) -> tuple[str, str, str]:
     """Return the key used to identify duplicate concerts."""
     return (
         concert.date.strip(),
@@ -113,16 +113,15 @@ def parse_price(value) -> float:
         if not value:
             return 0.0
 
-        # Support comma decimal notation
         if "," in value:
             value = value.replace(".", "").replace(",", ".")
 
-            try:
-                return float(value)
-            except ValueError:
-                pass
+        try:
+            return float(value)
+        except ValueError as error:
+            raise ValueError("Prezzo non valido.") from error
 
-        raise ValueError("Prezzo non valido.")
+    raise ValueError("Prezzo non valido.")
 
 
 def parse_optional_text(value) -> str | None:
@@ -200,18 +199,18 @@ def export_concerts_to_excel(
         for cell in worksheet[row_number]:
             cell.alignment = Alignment(vertical="top", wrap_text=True)
 
-        # Column widths
-        for index, header in enumerate(HEADERS, start=1):
-            worksheet.column_dimensions[get_column_letter(index)].width = COLUMN_WIDTHS[
-                header
-            ]
+    # Column widths
+    for index, header in enumerate(HEADERS, start=1):
+        worksheet.column_dimensions[get_column_letter(index)].width = COLUMN_WIDTHS[
+            header
+        ]
 
-        # Worsheet settings
-        worksheet.freeze_panes = "A2"
-        worksheet.auto_filter.ref = worksheet.dimensions
+    # Worsheet settings
+    worksheet.freeze_panes = "A2"
+    worksheet.auto_filter.ref = worksheet.dimensions
 
-        workbook.save(file_path)
-        workbook.close()
+    workbook.save(file_path)
+    workbook.close()
 
 
 ### Import ###
@@ -232,17 +231,17 @@ def import_concerts_from_excel(
     try:
         worksheet = workbook.active
 
-        if worksheet.max_row < 1:
-            raise ExcelFileError("Il foglio Excel è vuoto.")
-
-        # Read and normalize headers
-        header_values = next(
-            worksheet.iter_rows(
-                min_row=1,
-                max_row=1,
-                values_only=True,
+        try:
+            # Read and normalize headers
+            header_values = next(
+                worksheet.iter_rows(
+                    min_row=1,
+                    max_row=1,
+                    values_only=True,
+                )
             )
-        )
+        except StopIteration:
+            raise ExcelFileError("Il foglio Excel è vuoto.")
 
         headers = [
             str(value).strip().casefold() if value is not None else ""

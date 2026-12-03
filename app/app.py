@@ -77,6 +77,7 @@ class ConcertiApp(QMainWindow):
 
         self.settings_page = SettingsPage(self.theme_mode)
         self.settings_page.theme_changed.connect(self.change_theme)
+        self.settings_page.concerts_changed.connect(self.refresh_concerts)
 
         sections = [
             ("Dashboard", self.dashboard_page, "layout-dashboard"),

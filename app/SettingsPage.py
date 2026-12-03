@@ -11,15 +11,21 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from database.database import get_concerts
-from database.excel_service import export_concerts_to_excel
+from database.database import add_concerts, get_concerts, replace_concerts
+from database.excel_service import (
+    ExcelFileError,
+    export_concerts_to_excel,
+    import_concerts_from_excel,
+)
 
 from .AlertDialog import AlertDialog
+from .ImportExcelDialog import ImportExcelDialog
 from .TypologiesDialog import TypologiesDialog
 
 
 class SettingsPage(QWidget):
     theme_changed = Signal(str)
+    concerts_changed = Signal()
 
     def __init__(self, theme_mode="system"):
         super().__init__()
@@ -95,6 +101,30 @@ class SettingsPage(QWidget):
 
         layout.addStretch(1)
 
+        # Excel import
+        import_layout = QHBoxLayout()
+        import_layout.setSpacing(16)
+
+        import_text = QVBoxLayout()
+
+        import_title = QLabel("Importa concerti")
+        import_description = QLabel("Importa eventi da un file Excel nell'archivio.")
+        import_description.setObjectName("secondaryText")
+
+        import_text.addWidget(import_title)
+        import_text.addWidget(import_description)
+
+        import_button = QPushButton("Importa Excel")
+        import_button.clicked.connect(self.import_excel)
+
+        import_layout.addLayout(import_text)
+        import_layout.addWidget(import_button)
+        import_layout.addStretch()
+
+        layout.addLayout(import_layout)
+
+        layout.addStretch(1)
+
         # Excel export
         export_layout = QHBoxLayout()
         export_layout.setSpacing(16)
@@ -128,12 +158,72 @@ class SettingsPage(QWidget):
         dialog = TypologiesDialog(self)
         dialog.exec()
 
+    def import_excel(self):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Importa concerti", str(Path.home()), "File Excel (*.xlsx)"
+        )
+
+        if not file_path:
+            return
+
+        try:
+            existing_concerts = [concert for _, concert in get_concerts()]
+
+            add_result = import_concerts_from_excel(
+                file_path, existing_concerts=existing_concerts
+            )
+
+            replace_result = import_concerts_from_excel(file_path, existing_concerts=[])
+
+        except Exception as error:
+            dialog = AlertDialog(
+                "Errore durante l'import",
+                f"Non è stato possibile leggere il file Excel.\n\n{error}",
+                parent=self,
+            )
+            dialog.exec()
+            return
+
+        dialog = ImportExcelDialog(
+            add_result,
+            replace_result,
+            self,
+        )
+
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+
+        try:
+            if dialog.import_mode == "add":
+                count = add_concerts(add_result.concerts)
+            elif dialog.import_mode == "replace":
+                count = replace_concerts(replace_result.concerts)
+            else:
+                return
+        except Exception as error:
+            alert = AlertDialog(
+                "Errore durante l'import",
+                f"Non è stato possibile salvare i concerti.\n\n{error}",
+                parent=self,
+            )
+            alert.exec()
+            return
+
+        self.concerts_changed.emit()
+
+        alert = AlertDialog(
+            "Import completato",
+            f"Sono stati importati {count} concerti.",
+            parent=self,
+        )
+        alert.exec()
+
     def export_excel(self):
         file_path, _ = QFileDialog.getSaveFileName(
             self,
             "Esporta concerti",
             str(Path.home() / "concerti.xlsx"),
-            "File Excel (*xlsx)",
+            "File Excel (*.xlsx)",
         )
 
         if not file_path:
@@ -148,7 +238,7 @@ class SettingsPage(QWidget):
         except Exception as error:
             dialog = AlertDialog(
                 "Errore durante l'esportazione",
-                f"Non è stato possibile esportare i concrti.\n\n{error}",
+                f"Non è stato possibile esportare i concerti.\n\n{error}",
                 parent=self,
             )
             dialog.exec()
