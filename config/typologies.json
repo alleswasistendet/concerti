@@ -1,5 +1,5 @@
 {
-    "Opera": [],
+    "Balletto": [],
     "Concerto": [
         "Sinfonico",
         "Sinfonico vocale",
@@ -7,5 +7,7 @@
         "Musica da camera",
         "Recital pianistico",
         "Recital di canto"
-    ]
+    ],
+    "Opera": [],
+    "Prosa": []
 }

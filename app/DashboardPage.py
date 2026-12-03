@@ -413,7 +413,9 @@ class DashboardPage(QWidget):
         self.update_institution_chart()
 
     def reset_filters(self):
-        self.year_combo.setCurrentIndex(0)
+        year_index = self.year_combo.findData(QDate.currentDate().year())
+
+        self.year_combo.setCurrentIndex(year_index)
         self.month_combo.setCurrentIndex(0)
         self.institution_filter.clear()
 
@@ -698,6 +700,9 @@ class DashboardPage(QWidget):
             handletextpad=0.8,
             borderaxespad=0,
         )
+
+        for handle in legend.get_patches():
+            handle.set_alpha(1)
 
         for text in legend.get_texts():
             text.set_color(text_color)

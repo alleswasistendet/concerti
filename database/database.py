@@ -99,7 +99,7 @@ def add_concerts(concerts: list[Concert]) -> int:
                     concert.price,
                     concert.typology,
                     concert.subtypology,
-                    +concert.program,
+                    concert.program,
                     concert.comment,
                 )
                 for concert in concerts
@@ -130,7 +130,7 @@ def replace_concerts(concerts: list[Concert]) -> int:
                     concert.price,
                     concert.typology,
                     concert.subtypology,
-                    +concert.program,
+                    concert.program,
                     concert.comment,
                 )
                 for concert in concerts

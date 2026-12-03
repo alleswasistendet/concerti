@@ -96,7 +96,7 @@ class ArchivePage(QWidget):
         self.month_year_check.setChecked(False)
 
         self.year_combo = QComboBox()
-        self.year_combo.addItem("Anno", None)
+        self.year_combo.addItem("Tutti gli anni", None)
 
         years = {int(concert.date[:4]) for _, concert in self.model.concerts}
 
@@ -105,7 +105,7 @@ class ArchivePage(QWidget):
         for year in sorted(years, reverse=True):
             self.year_combo.addItem(str(year), year)
 
-        months = [
+        self.month_names = [
             "Gennaio",
             "Febbraio",
             "Marzo",
@@ -120,7 +120,7 @@ class ArchivePage(QWidget):
             "Dicembre",
         ]
 
-        for month, name in enumerate(months, start=1):
+        for month, name in enumerate(self.month_names, start=1):
             self.month_combo.addItem(name, month)
 
         self.month_year_check.toggled.connect(lambda _: self.update_month_year_filter())
@@ -201,6 +201,12 @@ class ArchivePage(QWidget):
             else:
                 value_combo = QComboBox()
                 value_combo.setEditable(True)
+
+                value_combo.setSizeAdjustPolicy(
+                    QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+                )
+                value_combo.setMinimumContentsLength(20)
+
                 value_combo.addItem("")
                 value_combo.addItems(self.get_column_values(column))
                 value_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
@@ -575,6 +581,37 @@ class ArchivePage(QWidget):
                 value_combo.blockSignals(False)
 
     def refresh_filter_values(self):
+        ### Refresh date filters ###
+        current_year = self.year_combo.currentData()
+        current_month = self.month_combo.currentData()
+
+        years = sorted(
+            {concert.date[:4] for _, concert in self.model.concerts if concert.date},
+            reverse=True,
+        )
+
+        self.year_combo.blockSignals(True)
+        self.year_combo.clear()
+        self.year_combo.addItem("Tutti gli anni", None)
+
+        for year in years:
+            self.year_combo.addItem(year, int(year))
+
+        year_index = self.year_combo.findData(current_year)
+        self.year_combo.setCurrentIndex(max(year_index, 0))
+        self.year_combo.blockSignals(False)
+
+        self.month_combo.blockSignals(True)
+        self.month_combo.clear()
+        self.month_combo.addItem("Tutti i mesi", None)
+
+        for month, name in enumerate(self.month_names, start=1):
+            self.month_combo.addItem(name, month)
+
+        month_index = self.month_combo.findData(current_month)
+        self.month_combo.setCurrentIndex(max(month_index, 0))
+        self.month_combo.blockSignals(False)
+
         ### Refresh price filter ###
         # Current slider range
         old_min = self.price_slider.minimum

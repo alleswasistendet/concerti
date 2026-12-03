@@ -138,22 +138,23 @@ class ConcertDialog(QDialog):
 
     def load_concert(self, concert):
         self.date_edit.setDate(QDate.fromString(concert.date, "yyyy-MM-dd"))
-        self.institution_edit.setText(concert.institution or "")
+
+        institution = concert.institution or ""
+        if institution and self.institution_edit.findText(institution) == -1:
+            self.institution_edit.addItem(institution)
+        self.institution_edit.setCurrentText(institution)
+
         self.title_edit.setText(concert.title)
-        self.price_edit.setValue(concert.price or 0.0)
+        self.price_edit.setText(str(concert.price or 0.0))
 
         typology = concert.typology or ""
-
         if typology and self.typology_edit.findText(typology) == -1:
             self.typology_edit.addItem(typology)
-
         self.typology_edit.setCurrentText(typology)
 
         subtypology = concert.subtypology or ""
-
         if subtypology and self.subtypology_edit.findText(subtypology) == -1:
             self.subtypology_edit.addItem(subtypology)
-
         self.subtypology_edit.setCurrentText(subtypology)
 
         self.program_edit.setPlainText(concert.program or "")
