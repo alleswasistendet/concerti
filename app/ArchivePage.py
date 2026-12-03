@@ -30,9 +30,8 @@ from .RangeSlider import RangeSlider
 
 
 class ArchivePage(QWidget):
-    edit_requested = Signal(
-        int, object
-    )  # signal holding the concert_id and Concert object
+    concert_changed = Signal()
+    edit_requested = Signal(int, object)
 
     def __init__(self):
         super().__init__()
@@ -57,16 +56,16 @@ class ArchivePage(QWidget):
         self.proxy_model.setSourceModel(self.model)
 
         self.proxy_model.setSortRole(Qt.ItemDataRole.UserRole)
-        self.proxy_model.sort(
-            0,
-            Qt.SortOrder.DescendingOrder,
-        )
+        self._date_sort_order = Qt.SortOrder.DescendingOrder
+        self.proxy_model.sort(0, self._date_sort_order)
 
         # Assign proxy model to table
         self.table.setModel(self.proxy_model)
 
         # Header
         header = self.table.horizontalHeader()
+        header.setSectionsClickable(True)
+        header.sectionDoubleClicked.connect(self.sort_by_column)
 
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setStretchLastSection(False)
@@ -388,6 +387,21 @@ class ArchivePage(QWidget):
         self.table.setColumnWidth(6, column_width)
         self.table.setColumnWidth(7, column_width)
 
+    def sort_by_column(self, column):
+        if column != 0:
+            return
+
+        if not hasattr(self, "_date_sort_order"):
+            self._date_sort_order = Qt.SortOrder.DescendingOrder
+        else:
+            self._date_sort_order = (
+                Qt.SortOrder.AscendingOrder
+                if self._date_sort_order == Qt.SortOrder.DescendingOrder
+                else Qt.SortOrder.DescendingOrder
+            )
+
+        self.proxy_model.sort(column, self._date_sort_order)
+
     def reload_concerts(self):
         self.model.beginResetModel()
         self.model.concerts = get_concerts()
@@ -441,11 +455,7 @@ class ArchivePage(QWidget):
         for concert_id in concert_ids:
             delete_concert(concert_id)
 
-        self.model.beginResetModel()
-        self.model.concerts = get_concerts()
-        self.model.endResetModel()
-
-        self.refresh_filter_values()
+        self.concert_changed.emit()
 
     def update_delete_button(self):
         selected_rows = self.table.selectionModel().selectedRows()

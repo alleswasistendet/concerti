@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtCore import QSettings, QSize, Qt, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -26,6 +26,8 @@ from .theme import apply_theme, get_dark_mode
 
 
 class ConcertiApp(QMainWindow):
+    concert_changed = Signal()
+
     def __init__(self):
         super().__init__()
 
@@ -68,8 +70,10 @@ class ConcertiApp(QMainWindow):
 
         self.archive_page = ArchivePage()
         self.archive_page.edit_requested.connect(self.open_edit_concert_dialog)
+        self.archive_page.concert_changed.connect(self.refresh_concerts)
 
         self.dashboard_page = DashboardPage()
+        self.concert_changed.connect(self.refresh_concerts)
 
         self.settings_page = SettingsPage(self.theme_mode)
         self.settings_page.theme_changed.connect(self.change_theme)
@@ -176,8 +180,7 @@ class ConcertiApp(QMainWindow):
 
             try:
                 add_concert(concert)
-                self.archive_page.reload_concerts()
-                self.dashboard_page.reload_concerts()
+                self.concert_changed.emit()
 
             except Exception as error:  # noqa: BLE001
                 dialog = AlertDialog(
@@ -195,8 +198,7 @@ class ConcertiApp(QMainWindow):
 
             try:
                 update_concert(concert_id, updated_concert)
-                self.archive_page.reload_concerts()
-                self.dashboard_page.reload_concerts()
+                self.concert_changed.emit()
 
             except Exception as error:  # noqa: BLE001
                 dialog = AlertDialog(
@@ -205,6 +207,10 @@ class ConcertiApp(QMainWindow):
                     parent=self,
                 )
                 dialog.exec()
+
+    def refresh_concerts(self):
+        self.archive_page.reload_concerts()
+        self.dashboard_page.refresh_data()
 
     def update_sidebar_icons(self, dark: bool):
         icon_theme = "dark" if dark else "light"

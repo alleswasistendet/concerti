@@ -1,7 +1,7 @@
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtCore import QDate, QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from database.database import get_concerts, get_latest_concerts
+from database.database import get_concerts
 from database.statistics import (
     compute_institution_statistics,
     compute_monthly_statistics,
@@ -41,17 +41,22 @@ class DashboardPage(QWidget):
 
         layout.addWidget(heading)
 
-        self.concerts = get_latest_concerts(20)
+        self.concerts = []
 
         ### Filters ###
 
         # Retrieve data
-        all_concerts = get_concerts()
-        self.all_concerts = [concert for _, concert in all_concerts]
+        self.concert_records = get_concerts()
+        self.all_concerts = [concert for _, concert in self.concert_records]
+
+        current_year = QDate.currentDate().year()
 
         self.years = sorted(
             {int(concert.date[:4]) for concert in self.all_concerts}, reverse=True
         )
+
+        if current_year not in self.years:
+            self.years.insert(0, current_year)
 
         self.months = [
             "Gennaio",
@@ -90,6 +95,8 @@ class DashboardPage(QWidget):
 
         for year in self.years:
             self.year_combo.addItem(str(year), year)
+
+        self.year_combo.setCurrentIndex(self.year_combo.findData(current_year))
 
         self.month_combo = QComboBox()
         self.month_combo.addItem("Tutti i mesi", None)
@@ -170,15 +177,13 @@ class DashboardPage(QWidget):
         self.charts_container = QWidget()
         self.charts_container.setLayout(charts_layout)
 
-        self.update_filters()
-
         ### Table ###
         table_label = QLabel("Ultimi 20 concerti")
         table_label.setObjectName("sectionHeading")
 
         # Latest concerts
         self.table = QTableView()
-        self.model = ConcertTableModel(self.concerts)
+        self.model = ConcertTableModel([])
         self.table.setModel(self.model)
 
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -214,6 +219,8 @@ class DashboardPage(QWidget):
         layout.addWidget(self.charts_container)
         layout.addLayout(table_container)
 
+        self.update_filters()
+
         # Ensure the minimum width includes all dashboard setions
         layout.activate()
         self.setMinimumWidth(layout.minimumSize().width())
@@ -223,7 +230,7 @@ class DashboardPage(QWidget):
         if institution and institution.strip():
             return institution.strip()
 
-        return "Non spacificata"
+        return "Non specificata"
 
     ### Geometry ###
     def update_section_heihgts(self):
@@ -296,6 +303,45 @@ class DashboardPage(QWidget):
         self.table.setColumnWidth(7, column_width)
 
     ### Filters ###
+    def refresh_data(self):
+        # Preserve current filter selections
+        selected_year = self.year_combo.currentData()
+
+        # Reload all concerts
+        self.concert_records = get_concerts()
+        self.all_concerts = [concert for _, concert in self.concert_records]
+
+        # Refresh available years
+        current_year = QDate.currentDate().year()
+
+        years = sorted(
+            {int(concert.date[:4]) for concert in self.all_concerts}, reverse=True
+        )
+
+        if current_year not in years:
+            years.insert(0, current_year)
+
+        self.year_combo.blockSignals(True)
+
+        self.year_combo.clear()
+        self.year_combo.addItem("Tutti gli anni", None)
+
+        for year in years:
+            self.year_combo.addItem(str(year), year)
+
+        year_index = self.year_combo.findData(selected_year)
+
+        if year_index < 0:
+            year_index = self.year_combo.findData(current_year)
+
+        self.year_combo.setCurrentIndex(year_index)
+
+        self.year_combo.blockSignals(False)
+
+        # Refresh institutions and apply all filters
+        self.refresh_institution_options()
+        self.update_filters()
+
     def update_date_filters(self, *_):
         self.refresh_institution_options()
         self.update_filters()
@@ -347,6 +393,21 @@ class DashboardPage(QWidget):
             filtered_concerts.append(concert)
 
         self.filtered_concerts = filtered_concerts
+
+        # Update latest concerts table
+        filtered_records = [
+            (concert_id, concert)
+            for concert_id, concert in self.concert_records
+            if concert in filtered_concerts
+        ]
+
+        self.concerts = sorted(
+            filtered_records, key=lambda record: record[1].date, reverse=True
+        )[:20]
+
+        self.model.set_concerts(self.concerts)
+
+        # Update statistics and charts
         self.update_statistics()
         self.update_monthly_chart()
         self.update_institution_chart()
@@ -711,7 +772,3 @@ class DashboardPage(QWidget):
         timer.start(16)
 
         update()
-
-    def reload_concerts(self):
-        self.concerts = get_latest_concerts(20)
-        self.model.set_concerts(self.concerts)
