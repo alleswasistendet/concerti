@@ -376,7 +376,7 @@ def get_stylesheet(dark: bool) -> str:
             color: {colors["text"]};
         }}
 
-        QListWidget::indicator {{
+        QListWidget::indicator:unchecked {{
             width: 14px;
             height: 14px;
             border: 1px solid {colors["disabled"]};
@@ -385,8 +385,11 @@ def get_stylesheet(dark: bool) -> str:
         }}
 
         QListWidget::indicator:checked {{
-            background-color: {colors["accent"]};
+            width: 14px;
+            height: 14px;
             border: 1px solid {colors["accent"]};
+            border-radius: 3px;
+            background-color: {colors["accent"]};
         }}
 
         /* Dropdown menus */

@@ -230,7 +230,7 @@ class SettingsPage(QWidget):
             return
 
         if not file_path.lower().endswith(".xlsx"):
-            file_path += "xlsx"
+            file_path += ".xlsx"
 
         try:
             concerts = [concert for _, concert in get_concerts()]

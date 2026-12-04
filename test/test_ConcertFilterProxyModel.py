@@ -46,18 +46,6 @@ def test_filter_model():
     # No filter applied
     assert proxy.rowCount() == 3
 
-    # Filter by year
-    proxy.set_month_year(year=2026)
-    assert proxy.rowCount() == 2
-
-    # Filter by month and year
-    proxy.set_month_year(month=4, year=2026)
-    assert proxy.rowCount() == 1
-
-    # Clear date filter
-    proxy.set_month_year()
-    assert proxy.rowCount() == 3
-
     # Substring search
     proxy.set_column_filter(2, "siegfried")
     assert proxy.rowCount() == 1

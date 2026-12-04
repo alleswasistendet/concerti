@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
 from database.database import delete_concert, get_concerts
 from database.statistics import compute_statistics
 
-from .AlertDialog import AlertDialog
 from .ConcertFilterProxyModel import ConcertFilterProxyModel
 from .ConcertTableModel import ConcertTableModel
 from .ConfirmDialog import ConfirmDialog
@@ -56,11 +55,12 @@ class ArchivePage(QWidget):
         self.proxy_model.setSourceModel(self.model)
 
         self.proxy_model.setSortRole(Qt.ItemDataRole.UserRole)
-        self._date_sort_order = Qt.SortOrder.DescendingOrder
-        self.proxy_model.sort(0, self._date_sort_order)
 
         # Assign proxy model to table
         self.table.setModel(self.proxy_model)
+
+        self._date_sort_order = Qt.SortOrder.DescendingOrder
+        self.proxy_model.sort(0, self._date_sort_order)
 
         # Header
         header = self.table.horizontalHeader()
@@ -92,19 +92,13 @@ class ArchivePage(QWidget):
         ### Filters ###
 
         # Month / year filter
-        self.month_year_check = QCheckBox("Mese / anno")
-        self.month_year_check.setChecked(False)
+        self.year_filter = MultiSelectComboBox()
+        self.year_filter.search_edit.setPlaceholderText("Cerca anno...")
 
-        self.year_combo = QComboBox()
-        self.year_combo.addItem("Tutti gli anni", None)
+        self.month_filter = MultiSelectComboBox()
+        self.month_filter.search_edit.setPlaceholderText("Cerca mese...")
 
-        years = {int(concert.date[:4]) for _, concert in self.model.concerts}
-
-        self.month_combo = QComboBox()
-        self.month_combo.addItem("Tutti i mesi", None)
-        for year in sorted(years, reverse=True):
-            self.year_combo.addItem(str(year), year)
-
+        years = {concert.date[:4] for _, concert in self.model.concerts if concert.date}
         self.month_names = [
             "Gennaio",
             "Febbraio",
@@ -120,15 +114,14 @@ class ArchivePage(QWidget):
             "Dicembre",
         ]
 
-        for month, name in enumerate(self.month_names, start=1):
-            self.month_combo.addItem(name, month)
+        self.year_filter.set_options(years, reverse=True)
+        self.month_filter.set_options(self.month_names, sort=False)
 
-        self.month_year_check.toggled.connect(lambda _: self.update_month_year_filter())
-        self.year_combo.currentIndexChanged.connect(
-            lambda _: self.update_month_year_filter(source="year")
+        self.year_filter.selectionChanged.connect(
+            lambda values: self.update_calendar_filter("year")
         )
-        self.month_combo.currentIndexChanged.connect(
-            lambda _: self.update_month_year_filter(source="month")
+        self.month_filter.selectionChanged.connect(
+            lambda values: self.update_calendar_filter("month")
         )
 
         # Base date filter
@@ -191,11 +184,15 @@ class ArchivePage(QWidget):
         text_filter_layout.setSpacing(8)
 
         for column, label in text_columns.items():
-            if column == 1:  # Institution
+            if column in (1, 4, 5):  # Institution, Typology, Subtypology
                 value_combo = MultiSelectComboBox()
                 value_combo.set_options(self.get_column_values(column))
 
-                value_combo.selectionChanged.connect(self.update_institution_filter)
+                value_combo.selectionChanged.connect(
+                    lambda values, col=column: self.update_multi_column_filter(
+                        col, values
+                    )
+                )
 
                 mode_combo = None
             else:
@@ -247,9 +244,8 @@ class ArchivePage(QWidget):
         filters_grid.setHorizontalSpacing(12)
         filters_grid.setVerticalSpacing(12)
 
-        filters_grid.addWidget(self.month_year_check, 0, 0)
-        filters_grid.addWidget(self.year_combo, 0, 1)
-        filters_grid.addWidget(self.month_combo, 0, 3)
+        filters_grid.addWidget(self.year_filter, 0, 1)
+        filters_grid.addWidget(self.month_filter, 0, 3)
 
         filters_grid.addWidget(self.date_from_check, 1, 0)
         filters_grid.addWidget(self.date_from_edit, 1, 1)
@@ -425,18 +421,38 @@ class ArchivePage(QWidget):
     def get_column_values(self, column):
         values = set()
 
-        for row in range(self.model.rowCount()):
+        for row in range(len(self.model.concerts)):
             if not self.proxy_model.row_matches_filters(row, excluded_column=column):
                 continue
 
-            value = self.model.data(self.model.index(row, column))
+            index = self.model.index(row, column)
+            value = self.model.data(index, Qt.ItemDataRole.DisplayRole)
 
             if value:
-                values.add(value)
+                values.add(str(value))
 
         unique_values = {value.casefold(): value for value in values}
 
         return sorted(unique_values.values(), key=str.casefold)
+
+    def get_calendar_values(self, excluded_calendar):
+        years = set()
+        months = set()
+
+        for row, (_, concert) in enumerate(self.model.concerts):
+            if not self.proxy_model.row_matches_filters(
+                row,
+                excluded_calendar=excluded_calendar,
+            ):
+                continue
+
+            if not concert.date:
+                continue
+
+            years.add(concert.date[:4])
+            months.add(int(concert.date[5:7]))
+
+        return years, months
 
     def delete_selected_concerts(self):
         selected_rows = self.table.selectionModel().selectedRows()
@@ -477,38 +493,17 @@ class ArchivePage(QWidget):
         self.proxy_model.set_date_range(date_from, date_to)
         self.refresh_filter_options()
 
-    def update_month_year_filter(self, source=None):
-        # Enable filter
-        if source is not None and not self.month_year_check.isChecked():
-            self.month_year_check.blockSignals(True)
-            self.month_year_check.setChecked(True)
-            self.month_year_check.blockSignals(False)
+    def update_calendar_filter(self, excluded_calendar=None):
+        years = self.year_filter.selected_values()
 
-        if not self.month_year_check.isChecked():
-            self.proxy_model.set_month_year()
-            return
+        months = [
+            self.month_names.index(month) + 1
+            for month in self.month_filter.selected_values()
+        ]
 
-        year = self.year_combo.currentData()
-        month = self.month_combo.currentData()
+        self.proxy_model.set_calendar_filters(years=years, months=months)
 
-        if month is not None and year is None:
-            if source == "month":
-                self.month_year_check.blockSignals(True)
-                self.month_year_check.setChecked(False)
-                self.month_year_check.blockSignals(False)
-
-                dialog = AlertDialog(
-                    title="Filtro non valido",
-                    message="Seleziona un anno.",
-                    parent=self,
-                )
-                dialog.exec()
-
-            self.proxy_model.set_month_year()
-            return
-
-        self.proxy_model.set_month_year(month=month, year=year)
-        self.refresh_filter_options()
+        self.refresh_filter_options(excluded_calendar=excluded_calendar)
 
     def update_price_filter(self, min_price, max_price):
         self.price_min_label.setText(f"{min_price / 100:.2f} €")
@@ -549,68 +544,59 @@ class ArchivePage(QWidget):
         self.proxy_model.set_column_filter(column, value, mode)
         self.refresh_filter_options(excluded_column=column)
 
-    def update_institution_filter(self, values):
-        self.proxy_model.set_column_filter(1, values, "any")
-        self.refresh_filter_options(excluded_column=1)
+    def update_multi_column_filter(self, column, values):
+        self.proxy_model.set_column_filter(column, values, mode="any")
+        self.refresh_filter_options(excluded_column=column)
 
-    def refresh_filter_options(self, excluded_column=None):
+    def refresh_filter_options(self, excluded_column=None, excluded_calendar=None):
         if not hasattr(self, "text_filters"):
             return
 
-        for column, (value_combo, _) in self.text_filters.items():
-            if column == excluded_column:
-                continue
+        # Update year
+        if excluded_calendar != "year":
+            years, _ = self.get_calendar_values("year")
+            self.year_filter.set_options(years, reverse=True)
 
-            new_options = self.get_column_values(column)
+        # Update month
+        if excluded_calendar != "month":
+            _, months = self.get_calendar_values("month")
+            self.month_filter.set_options(
+                [self.month_names[month - 1] for month in sorted(months)], sort=False
+            )
 
-            if isinstance(value_combo, MultiSelectComboBox):
-                current_values = value_combo.selected_values()
+        # Update column filters
+        if hasattr(self, "text_filters"):
+            for column, (value_combo, _) in self.text_filters.items():
+                if column == excluded_column:
+                    continue
 
-                value_combo.blockSignals(True)
-                value_combo.set_options(new_options)
-                value_combo.set_selected_values(current_values)
-                value_combo.blockSignals(False)
-            else:
-                current_value = value_combo.currentText()
+                new_options = self.get_column_values(column)
 
-                value_combo.blockSignals(True)
-                value_combo.clear()
-                value_combo.addItem("")
-                value_combo.addItems(new_options)
-                value_combo.setCurrentText(current_value)
-                value_combo.blockSignals(False)
+                if isinstance(value_combo, MultiSelectComboBox):
+                    value_combo.set_options(new_options)
+                else:
+                    current_value = value_combo.currentText()
+
+                    value_combo.blockSignals(True)
+                    value_combo.clear()
+                    value_combo.addItem("")
+                    value_combo.addItems(new_options)
+                    value_combo.setCurrentText(current_value)
+                    value_combo.blockSignals(False)
 
     def refresh_filter_values(self):
         ### Refresh date filters ###
-        current_year = self.year_combo.currentData()
-        current_month = self.month_combo.currentData()
+        years = {concert.date[:4] for _, concert in self.model.concerts if concert.date}
 
-        years = sorted(
-            {concert.date[:4] for _, concert in self.model.concerts if concert.date},
-            reverse=True,
+        months = {
+            int(concert.date[5:7]) for _, concert in self.model.concerts if concert.date
+        }
+
+        self.year_filter.set_options(years, reverse=True)
+
+        self.month_filter.set_options(
+            [self.month_names[month - 1] for month in sorted(months)], sort=False
         )
-
-        self.year_combo.blockSignals(True)
-        self.year_combo.clear()
-        self.year_combo.addItem("Tutti gli anni", None)
-
-        for year in years:
-            self.year_combo.addItem(year, int(year))
-
-        year_index = self.year_combo.findData(current_year)
-        self.year_combo.setCurrentIndex(max(year_index, 0))
-        self.year_combo.blockSignals(False)
-
-        self.month_combo.blockSignals(True)
-        self.month_combo.clear()
-        self.month_combo.addItem("Tutti i mesi", None)
-
-        for month, name in enumerate(self.month_names, start=1):
-            self.month_combo.addItem(name, month)
-
-        month_index = self.month_combo.findData(current_month)
-        self.month_combo.setCurrentIndex(max(month_index, 0))
-        self.month_combo.blockSignals(False)
 
         ### Refresh price filter ###
         # Current slider range
@@ -688,17 +674,9 @@ class ArchivePage(QWidget):
         self.filters_animation.start()
 
     def reset_filters(self):
-        # Month / year
-        self.month_combo.blockSignals(True)
-        self.year_combo.blockSignals(True)
-
-        self.month_combo.setCurrentIndex(0)
-        self.year_combo.setCurrentIndex(0)
-
-        self.month_combo.blockSignals(False)
-        self.year_combo.blockSignals(False)
-
-        self.month_year_check.setChecked(False)
+        # Year and month
+        self.year_filter.clear()
+        self.month_filter.clear()
 
         # Base date
         self.date_to_check.setChecked(False)
@@ -713,7 +691,7 @@ class ArchivePage(QWidget):
 
         # Text
         for column, (value_combo, mode_combo) in self.text_filters.items():
-            if column == 1:
+            if isinstance(value_combo, MultiSelectComboBox):
                 value_combo.clear()
             else:
                 value_combo.setCurrentText("")
@@ -723,10 +701,12 @@ class ArchivePage(QWidget):
 
         # Reset proxy filters
         self.proxy_model.set_date_range()
-        self.proxy_model.set_month_year()
+        self.proxy_model.set_calendar_filters()
         self.proxy_model.set_price_range()
 
         for column in self.text_filters:
+            if column in (4, 5):
+                self.proxy_model.set_column_filter(column, [], "any")
             self.proxy_model.set_column_filter(column, "")
 
     def update_filter_panel_minimum_height(self):

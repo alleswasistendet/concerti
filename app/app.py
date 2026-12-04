@@ -23,6 +23,7 @@ from .ConcertDialog import ConcertDialog
 from .DashboardPage import DashboardPage
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
+from .MultiSelectComboBox import MultiSelectComboBox
 
 
 class ConcertiApp(QMainWindow):
@@ -230,6 +231,9 @@ class ConcertiApp(QMainWindow):
         self.dark_mode = get_dark_mode(theme_mode)
 
         self.update_sidebar_icons(self.dark_mode)
+
+        for combo in self.findChildren(MultiSelectComboBox):
+            combo.update_dropdown_icon(self.dark_mode)
 
     def update_window_minimum_size(self):
         current_page = self.pages.currentWidget()

@@ -5,7 +5,6 @@ from PySide6.QtCore import QDate, QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -52,13 +51,13 @@ class DashboardPage(QWidget):
         current_year = QDate.currentDate().year()
 
         self.years = sorted(
-            {int(concert.date[:4]) for concert in self.all_concerts}, reverse=True
+            {concert.date[:4] for concert in self.all_concerts}, reverse=True
         )
 
         if current_year not in self.years:
             self.years.insert(0, current_year)
 
-        self.months = [
+        self.month_names = [
             "Gennaio",
             "Febbraio",
             "Marzo",
@@ -90,27 +89,25 @@ class DashboardPage(QWidget):
         filters_layout = QHBoxLayout()
         filters_layout.setSpacing(12)
 
-        self.year_combo = QComboBox()
-        self.year_combo.addItem("Tutti gli anni", None)
+        self.year_filter = MultiSelectComboBox()
+        self.year_filter.search_edit.setPlaceholderText("Cerca anno...")
 
-        for year in self.years:
-            self.year_combo.addItem(str(year), year)
+        self.month_filter = MultiSelectComboBox()
+        self.month_filter.search_edit.setPlaceholderText("Cerca mese...")
 
-        self.year_combo.setCurrentIndex(self.year_combo.findData(current_year))
-
-        self.month_combo = QComboBox()
-        self.month_combo.addItem("Tutti i mesi", None)
-
-        for index, month in enumerate(self.months, start=1):
-            self.month_combo.addItem(month, index)
+        self.typology_filter = MultiSelectComboBox()
+        self.typology_filter.search_edit.setPlaceholderText("Cerca tipologia...")
 
         self.institution_filter = MultiSelectComboBox()
-        self.institution_filter.search_edit.setPlaceholderText("Tutte le istituzioni")
-        self.institution_filter.set_options(self.institutions)
+        self.institution_filter.search_edit.setPlaceholderText("Cerca istituzione...")
 
-        filters_layout.addWidget(self.year_combo, 1)
-        filters_layout.addWidget(self.month_combo, 1)
-        filters_layout.addWidget(self.institution_filter, 3)
+        self.refresh_filter_options()
+        self.year_filter.set_selected_values([str(QDate.currentDate().year())])
+
+        filters_layout.addWidget(self.year_filter, 1)
+        filters_layout.addWidget(self.month_filter, 1)
+        filters_layout.addWidget(self.typology_filter, 1)
+        filters_layout.addWidget(self.institution_filter, 2)
 
         # Reset filters button
         self.reset_filters_button = QPushButton("Reset")
@@ -128,9 +125,18 @@ class DashboardPage(QWidget):
         self.filters_container.setLayout(filters_container_layout)
 
         ## Filters connection
-        self.year_combo.currentIndexChanged.connect(self.update_date_filters)
-        self.month_combo.currentIndexChanged.connect(self.update_date_filters)
-        self.institution_filter.selectionChanged.connect(self.update_filters)
+        self.year_filter.selectionChanged.connect(
+            lambda values: self.update_filters(excluded_filter="years")
+        )
+        self.month_filter.selectionChanged.connect(
+            lambda values: self.update_filters(excluded_filters="months")
+        )
+        self.typology_filter.selectionChanged.connect(
+            lambda values: self.update_filters(excluded_filter="typologies")
+        )
+        self.institution_filter.selectionChanged.connect(
+            lambda values: self.update_filters("institutions")
+        )
 
         ### Statistics ###
         statistics_heading = QLabel("Riepilogo")
@@ -185,6 +191,10 @@ class DashboardPage(QWidget):
         self.table = QTableView()
         self.model = ConcertTableModel([])
         self.table.setModel(self.model)
+
+        # Hide program and comment
+        self.table.setColumnHidden(6, True)
+        self.table.setColumnHidden(7, True)
 
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -289,61 +299,113 @@ class DashboardPage(QWidget):
         QTimer.singleShot(0, self.update_section_width)
 
     def adjust_column_width(self):
-        # Width of the first six columns based on their content
+        # Resize only the first six visible columns
         for column in range(6):
             self.table.resizeColumnToContents(column)
 
-        # Remaining space is equally shared by last two columns
-        remaining_width = self.table.viewport().width() - sum(
-            self.table.columnWidth(column) for column in range(6)
-        )
-        column_width = max(50, remaining_width // 2)
+        # Distribute the remaining space among the first six columns
+        available_width = self.table.viewport().width()
+        used_width = sum(self.table.columnWidth(column) for column in range(6))
+        remaining_width = available_width - used_width
 
-        self.table.setColumnWidth(6, column_width)
-        self.table.setColumnWidth(7, column_width)
+        if remaining_width > 0:
+            extra_width = remaining_width // 3
+
+            for column in (1, 2):
+                self.table.setColumnWidth(
+                    column, self.table.columnWidth(column) + extra_width * column
+                )
 
     ### Filters ###
-    def refresh_data(self):
-        # Preserve current filter selections
-        selected_year = self.year_combo.currentData()
+    def get_selected_filters(self):
+        return {
+            "years": {year for year in self.year_filter.selected_values()},
+            "months": {
+                self.month_names.index(month) + 1
+                for month in self.month_filter.selected_values()
+            },
+            "typologies": set(self.typology_filter.selected_values()),
+            "institutions": set(self.institution_filter.selected_values()),
+        }
 
+    def concert_matches_filters(self, concert, filters, excluded=None):
+        date = concert.date or ""
+
+        if excluded != "years" and filters["years"]:
+            if not date or date[:4] not in filters["years"]:
+                return False
+
+        if excluded != "months" and filters["months"]:
+            if not date or int(date[5:7]) not in filters["months"]:
+                return False
+
+        if excluded != "typologies" and filters["typologies"]:
+            if (concert.typology or "") not in filters["typologies"]:
+                return False
+
+        institution = concert.institution or "Non specificata"
+
+        if excluded != "institutions" and filters["institutions"]:
+            if institution not in filters["institutions"]:
+                return False
+
+        return True
+
+    def refresh_filter_options(self, excluded_filter=None):
+        filters = self.get_selected_filters()
+
+        available = {
+            "years": set(),
+            "months": set(),
+            "typologies": set(),
+            "institutions": set(),
+        }
+
+        # Always include current year
+        available["years"].add(str(QDate.currentDate().year()))
+
+        for concert in self.all_concerts:
+            date = concert.date or ""
+
+            for key, value in available.items():
+                if not self.concert_matches_filters(concert, filters, excluded=key):
+                    continue
+
+                if key == "years" and date:
+                    value.add(date[:4])
+
+                elif key == "months" and date:
+                    month = int(date[5:7])
+                    value.add(self.month_names[month - 1])
+
+                elif key == "typologies" and concert.typology:
+                    value.add(concert.typology)
+
+                elif key == "institutions":
+                    value.add(concert.institution or "Non specificata")
+
+        # Just update filters different from the one which has been modified
+        if excluded_filter != "years":
+            self.year_filter.set_options(available["years"], reverse=True)
+
+        if excluded_filter != "months":
+            self.month_filter.set_options(available["months"], sort=False)
+
+        if excluded_filter != "typologies":
+            self.typology_filter.set_options(available["typologies"])
+
+        if excluded_filter != "institutions":
+            self.institution_filter.set_options(available["institutions"])
+
+    def refresh_data(self):
         # Reload all concerts
         self.concert_records = get_concerts()
         self.all_concerts = [concert for _, concert in self.concert_records]
 
-        # Refresh available years
-        current_year = QDate.currentDate().year()
+        # Refresh available filter options
+        self.refresh_filter_options()
 
-        years = sorted(
-            {int(concert.date[:4]) for concert in self.all_concerts}, reverse=True
-        )
-
-        if current_year not in years:
-            years.insert(0, current_year)
-
-        self.year_combo.blockSignals(True)
-
-        self.year_combo.clear()
-        self.year_combo.addItem("Tutti gli anni", None)
-
-        for year in years:
-            self.year_combo.addItem(str(year), year)
-
-        year_index = self.year_combo.findData(selected_year)
-
-        if year_index < 0:
-            year_index = self.year_combo.findData(current_year)
-
-        self.year_combo.setCurrentIndex(year_index)
-
-        self.year_combo.blockSignals(False)
-
-        # Refresh institutions and apply all filters
-        self.refresh_institution_options()
-        self.update_filters()
-
-    def update_date_filters(self, *_):
-        self.refresh_institution_options()
+        # Apply all filters
         self.update_filters()
 
     def refresh_institution_options(self):
@@ -368,37 +430,32 @@ class DashboardPage(QWidget):
 
         self.institution_filter.set_options(available_institutions)
 
-    def update_filters(self, *_):
-        # Select filter values
-        selected_year = self.year_combo.currentData()
-        selected_month = self.month_combo.currentData()
-        selected_institutions = set(self.institution_filter.selected_values())
+    def update_filters(self, excluded_filter=None):
+        filters = self.get_selected_filters()
 
-        if selected_year is not None:
-            selected_year = str(selected_year)
+        if not filters["years"]:
+            self.filtered_concerts = []
+            self.filtered_records = []
+        else:
+            self.filtered_concerts = [
+                concert
+                for concert in self.all_concerts
+                if self.concert_matches_filters(concert, filters)
+            ]
 
-        # Apply filters
-        filtered_concerts = []
-        for concert in self.all_concerts:
-            if selected_year is not None and concert.date[:4] != selected_year:
-                continue
+            self.filtered_records = [
+                record
+                for record in self.concert_records
+                if record[1] in self.filtered_concerts
+            ]
 
-            if selected_month is not None and int(concert.date[5:7]) != selected_month:
-                continue
-
-            institution = self.normalize_institutions(concert.institution)
-            if selected_institutions and institution not in selected_institutions:
-                continue
-
-            filtered_concerts.append(concert)
-
-        self.filtered_concerts = filtered_concerts
+        self.refresh_filter_options(excluded_filter=excluded_filter)
 
         # Update latest concerts table
         filtered_records = [
             (concert_id, concert)
             for concert_id, concert in self.concert_records
-            if concert in filtered_concerts
+            if concert in self.filtered_concerts
         ]
 
         self.concerts = sorted(
@@ -413,11 +470,12 @@ class DashboardPage(QWidget):
         self.update_institution_chart()
 
     def reset_filters(self):
-        year_index = self.year_combo.findData(QDate.currentDate().year())
-
-        self.year_combo.setCurrentIndex(year_index)
-        self.month_combo.setCurrentIndex(0)
+        self.year_filter.clear()
+        self.month_filter.clear()
+        self.typology_filter.clear()
         self.institution_filter.clear()
+
+        self.update_filters()
 
     ### Statistics ###
     def update_statistics(self):

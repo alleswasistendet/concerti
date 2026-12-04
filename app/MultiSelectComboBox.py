@@ -150,12 +150,7 @@ class MultiSelectComboBox(QWidget):
         self.dropdown_button.setToolTip("Seleziona elementi")
         self.dropdown_button.clicked.connect(self.toggle_popup)
 
-        icon_name = (
-            "chevron-down-light.svg" if is_dark_mode() else "chevron-down-dark.svg"
-        )
-        icon_path = Path(__file__).resolve().parent / "icons" / icon_name
-
-        self.dropdown_button.setIcon(QIcon(str(icon_path)))
+        self.update_dropdown_icon(is_dark_mode())
         self.dropdown_button.setIconSize(QSize(12, 12))
 
         layout.addWidget(self.dropdown_button)
@@ -175,10 +170,14 @@ class MultiSelectComboBox(QWidget):
 
         self.update_selection_count()
 
-    def set_options(self, options):
+    def set_options(self, options, reverse=False, sort=True):
         """Set available options, preserving valid selections."""
 
-        self._options = sorted(set(options), key=str.casefold)
+        self._options = (
+            sorted(set(options), key=str.casefold, reverse=reverse)
+            if sort
+            else list(dict.fromkeys(options))
+        )
         self._selected.intersection_update(self._options)
 
         self.list_widget.blockSignals(True)
@@ -301,3 +300,8 @@ class MultiSelectComboBox(QWidget):
     def close_popup(self):
         self.search_edit.releaseKeyboard()
         self.popup.hide()
+
+    def update_dropdown_icon(self, dark):
+        icon_name = "chevron-down-light.svg" if dark else "chevron-down-dark.svg"
+        icon_path = Path(__file__).resolve().parent / "icons" / icon_name
+        self.dropdown_button.setIcon(QIcon(str(icon_path)))

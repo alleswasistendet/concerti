@@ -27,9 +27,13 @@ class ConcertTableModel(QAbstractTableModel):
         self.endResetModel()
 
     def rowCount(self, parent=INVALID_INDEX):
+        if parent.isValid():
+            return 0
         return len(self.concerts)
 
     def columnCount(self, parent=INVALID_INDEX):
+        if parent.isValid():
+            return 0
         return len(self.HEADERS)
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
