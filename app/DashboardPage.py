@@ -654,8 +654,11 @@ class DashboardPage(QWidget):
 
         ax.tick_params(
             axis="x",
-            labelrotation=0,
+            labelrotation=45,
         )
+
+        for label in ax.get_xticklabels():
+            label.set_ha("right")
 
         self.style_chart_axes(ax)
 
@@ -667,7 +670,7 @@ class DashboardPage(QWidget):
             left=0.12,
             right=0.97,
             top=0.90,
-            bottom=0.16,
+            bottom=0.25,
         )
 
         max_value = max(values, default=0)
