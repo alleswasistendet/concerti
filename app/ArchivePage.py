@@ -327,11 +327,13 @@ class ArchivePage(QWidget):
 
         # Toggle filters button
         self.toggle_filters_button = QPushButton("Filtri")
+        self.toggle_filters_button.setToolTip("Ctrl+F")
         self.toggle_filters_button.setObjectName("toggle_filters_button")
         self.toggle_filters_button.clicked.connect(self.toggle_filters)
 
         # Reset filters button
         self.reset_filters_button = QPushButton("Reset")
+        self.reset_filters_button.setToolTip("Ctrl+R")
         self.reset_filters_button.setObjectName("reset_filters_button")
         self.reset_filters_button.clicked.connect(self.reset_filters)
 

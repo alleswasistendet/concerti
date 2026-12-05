@@ -81,8 +81,8 @@ class ConcertiApp(QMainWindow):
         self.settings_page.concerts_changed.connect(self.refresh_concerts)
 
         sections = [
-            ("Dashboard", self.dashboard_page, "layout-dashboard"),
-            ("Archivio", self.archive_page, "archive"),
+            ("Dashboard\n(Ctrl+1)", self.dashboard_page, "layout-dashboard"),
+            ("Archivio\n(Ctrl+2)", self.archive_page, "archive"),
         ]
 
         self.icon_path = Path(__file__).resolve().parent / "icons"
@@ -112,7 +112,7 @@ class ConcertiApp(QMainWindow):
             QIcon(str(self.icon_path / f"plus-{icon_theme}.svg"))
         )
         self.new_concert_button.setIconSize(QSize(24, 24))
-        self.new_concert_button.setToolTip("Nuovo evento")
+        self.new_concert_button.setToolTip("Nuovo evento\n(Ctrl+N)")
         self.new_concert_button.clicked.connect(self.open_new_concert_dialog)
 
         self.sidebar_icon_buttons[self.new_concert_button] = "plus"
@@ -131,7 +131,7 @@ class ConcertiApp(QMainWindow):
             QIcon(str(self.icon_path / f"settings-{icon_theme}.svg"))
         )
         settings_button.setIconSize(QSize(24, 24))
-        settings_button.setToolTip("Impostazioni")
+        settings_button.setToolTip("Impostazioni\n(Ctrl+,)")
 
         self.sidebar_icon_buttons[settings_button] = "settings"
 

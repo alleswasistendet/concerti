@@ -111,6 +111,7 @@ class DashboardPage(QWidget):
 
         # Reset filters button
         self.reset_filters_button = QPushButton("Reset")
+        self.reset_filters_button.setToolTip("Ctrl+R")
         self.reset_filters_button.clicked.connect(self.reset_filters)
 
         filters_layout.addWidget(self.reset_filters_button, 0)
