@@ -1,3 +1,4 @@
+import builtins
 import csv
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -104,7 +105,7 @@ def parse_price(value) -> float:
         return 0.0
 
     if isinstance(value, bool):
-        raise ValueError("Il prezzo deve essere un numero.")
+        raise builtins.ValueError("Il prezzo deve essere un numero.")
 
     if isinstance(value, (int, float)):
         return float(value)
@@ -284,26 +285,26 @@ def import_concerts_from_excel(
             if all(value is None for value in row):
                 continue
 
-            def get_value(header: str):
+            def get_value(row, header: str):
                 index = header_map.get(header.casefold())
                 if index is None or index >= len(row):
                     return None
                 return row[index]
 
             try:
-                concert_date = parse_date(get_value("Data"))
+                concert_date = parse_date(row, get_value("Data"))
 
-                title = parse_optional_text(get_value("Titolo"))
+                title = parse_optional_text(row, get_value("Titolo"))
                 if not title:
                     raise ValueError("Il titolo è obbligatorio.")
 
-                institution = parse_optional_text(get_value("Istituzione"))
-                city = parse_optional_text(get_value("Luogo"))
-                price = parse_price(get_value("Prezzo"))
-                typology = parse_optional_text(get_value("Tipologia"))
-                subtypology = parse_optional_text(get_value("Sottotipologia"))
-                program = parse_optional_text(get_value("Programma"))
-                comment = parse_optional_text(get_value("Commento"))
+                institution = parse_optional_text(row, get_value("Istituzione"))
+                city = parse_optional_text(row, get_value("Luogo"))
+                price = parse_price(row, get_value("Prezzo"))
+                typology = parse_optional_text(row, get_value("Tipologia"))
+                subtypology = parse_optional_text(row, get_value("Sottotipologia"))
+                program = parse_optional_text(row, get_value("Programma"))
+                comment = parse_optional_text(row, get_value("Commento"))
 
                 concert = Concert(
                     date=concert_date,
