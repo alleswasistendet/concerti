@@ -292,19 +292,19 @@ def import_concerts_from_excel(
                 return row[index]
 
             try:
-                concert_date = parse_date(row, get_value("Data"))
+                concert_date = parse_date(get_value(row, "Data"))
 
-                title = parse_optional_text(row, get_value("Titolo"))
+                title = parse_optional_text(get_value(row, "Titolo"))
                 if not title:
                     raise ValueError("Il titolo è obbligatorio.")
 
-                institution = parse_optional_text(row, get_value("Istituzione"))
-                city = parse_optional_text(row, get_value("Luogo"))
-                price = parse_price(row, get_value("Prezzo"))
-                typology = parse_optional_text(row, get_value("Tipologia"))
-                subtypology = parse_optional_text(row, get_value("Sottotipologia"))
-                program = parse_optional_text(row, get_value("Programma"))
-                comment = parse_optional_text(row, get_value("Commento"))
+                institution = parse_optional_text(get_value(row, "Istituzione"))
+                city = parse_optional_text(get_value(row, "Luogo"))
+                price = parse_price(get_value(row, "Prezzo"))
+                typology = parse_optional_text(get_value(row, "Tipologia"))
+                subtypology = parse_optional_text(get_value(row, "Sottotipologia"))
+                program = parse_optional_text(get_value(row, "Programma"))
+                comment = parse_optional_text(get_value(row, "Commento"))
 
                 concert = Concert(
                     date=concert_date,

@@ -1,12 +1,15 @@
+import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
 from database.Concert import Concert
 
-DATABASE_DIR = Path(__file__).resolve().parent
+DATABASE_DIR = (
+    Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "concerti"
+)
 DATABASE_PATH = DATABASE_DIR / "concerti.db"
-SCHEMA_PATH = DATABASE_DIR / "schema.sql"
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 
 
 ###########################
@@ -42,6 +45,8 @@ def get_connection(database_path: Path = DATABASE_PATH) -> sqlite3.Connection:
 
 def initialize_database(database_path: Path = DATABASE_PATH) -> None:
     """Create the database tables if they do not exist."""
+
+    database_path.parent.mkdir(parents=True, exist_ok=True)
 
     schema = SCHEMA_PATH.read_text(encoding="utf-8")
 

@@ -174,7 +174,7 @@ class ArchivePage(QWidget):
         text_columns = {
             1: "Luogo",
             2: "Istituzione",
-            4: "Titolo",
+            3: "Titolo",
             5: "Tipologia",
             6: "Sottotipologia",
             7: "Programma",

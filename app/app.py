@@ -364,7 +364,7 @@ class ConcertiApp(QMainWindow):
         event.accept()
 
 
-if __name__ == "__main__":
+def main():
     import os
 
     os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
@@ -382,3 +382,7 @@ if __name__ == "__main__":
     window.show()
 
     sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
