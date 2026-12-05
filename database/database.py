@@ -127,7 +127,7 @@ def replace_concerts(concerts: list[Concert]) -> int:
             INSERT INTO concerts (
                 concert_date, city, institution, title, price, typology, subtypology, program, comment
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
