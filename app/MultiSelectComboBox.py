@@ -245,6 +245,9 @@ class MultiSelectComboBox(QWidget):
         self.update_selection_count()
         self.selectionChanged.emit([])
 
+    def clear_search(self):
+        self.search_edit.clear()
+
     def on_search_text_changed(self, text):
         self.filter_options(text)
         self.searchTextChanged.emit(text)

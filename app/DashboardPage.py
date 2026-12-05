@@ -398,7 +398,10 @@ class DashboardPage(QWidget):
             self.year_filter.set_options(available["years"], reverse=True)
 
         if excluded_filter != "months":
-            self.month_filter.set_options(available["months"], sort=False)
+            self.month_filter.set_options(
+                [month for month in self.month_names if month in available["months"]],
+                sort=False,
+            )
 
         if excluded_filter != "typologies":
             self.typology_filter.set_options(available["typologies"])
