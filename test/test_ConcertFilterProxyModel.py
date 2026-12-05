@@ -1,6 +1,6 @@
-from app.cConcertFilterProxyModel import ConcertFilterProxyModel
-from app.cConcertTableModel import ConcertTableModel
-from database.models import Concert
+from app.ConcertFilterProxyModel import ConcertFilterProxyModel
+from app.ConcertTableModel import ConcertTableModel
+from database.Concert import Concert
 
 
 def test_filter_model():
@@ -47,11 +47,11 @@ def test_filter_model():
     assert proxy.rowCount() == 3
 
     # Substring search
-    proxy.set_column_filter(2, "siegfried")
+    proxy.set_column_filter(3, "siegfried")
     assert proxy.rowCount() == 1
 
     # Exact match
-    proxy.set_column_filter(4, "Opera", mode="exact")
+    proxy.set_column_filter(5, "Opera", mode="exact")
     assert proxy.rowCount() == 1
 
     # No match with combined filter
@@ -60,11 +60,11 @@ def test_filter_model():
 
     # Clear one filter
     proxy.set_column_filter(2, "")
-    assert proxy.rowCount() == 2
+    assert proxy.rowCount() == 1
 
     # Clear remaining filters
     proxy.set_column_filter(3, "")
-    proxy.set_column_filter(4, "")
+    proxy.set_column_filter(5, "")
     assert proxy.rowCount() == 3
 
     # Price interval

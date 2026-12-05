@@ -129,8 +129,8 @@ class ArchivePage(QWidget):
             QDate.fromString(concert.date, Qt.DateFormat.ISODate)
             for _, concert in self.model.concerts
         ]
-        self.min_date_in_table = min(dates)
-        self.max_date_in_table = max(dates)
+        self.min_date_in_table = min(dates) if dates else QDate.currentDate()
+        self.max_date_in_table = max(dates) if dates else QDate.currentDate()
 
         self.date_from_check = QCheckBox("Data da")
         self.date_from_check.setChecked(False)
@@ -172,19 +172,20 @@ class ArchivePage(QWidget):
         self.text_filters = {}
 
         text_columns = {
-            1: "Istituzione",
-            2: "Titolo",
-            4: "Tipologia",
-            5: "Sottotipologia",
-            6: "Programma",
-            7: "Commento",
+            1: "Luogo",
+            2: "Istituzione",
+            4: "Titolo",
+            5: "Tipologia",
+            6: "Sottotipologia",
+            7: "Programma",
+            8: "Commento",
         }
 
         text_filter_layout = QFormLayout()
         text_filter_layout.setSpacing(8)
 
         for column, label in text_columns.items():
-            if column in (1, 4, 5):  # Institution, Typology, Subtypology
+            if column in (1, 2, 5, 6):  # City, Institution, Typology, Subtypology
                 value_combo = MultiSelectComboBox()
                 value_combo.set_options(self.get_column_values(column))
 
@@ -217,7 +218,7 @@ class ArchivePage(QWidget):
                     lambda value, col=column: self.update_text_filter(col)
                 )
 
-                if column == 2:  # Title
+                if column == 3:  # Title
                     mode_combo = QComboBox()
                     mode_combo.addItem("Contiene", "contains")
                     mode_combo.addItem("Uguale a", "exact")
@@ -378,18 +379,18 @@ class ArchivePage(QWidget):
             self._columns_initialized = True
 
     def adjust_column_width(self):
-        # Width of the first six columns based on their content
-        for column in range(6):
+        # Width of the first seven columns based on their content
+        for column in range(7):
             self.table.resizeColumnToContents(column)
 
         # Remaining space is equally shared by last two columns
         remaining_width = self.table.viewport().width() - sum(
-            self.table.columnWidth(column) for column in range(6)
+            self.table.columnWidth(column) for column in range(7)
         )
         column_width = max(50, remaining_width // 2)
 
-        self.table.setColumnWidth(6, column_width)
         self.table.setColumnWidth(7, column_width)
+        self.table.setColumnWidth(8, column_width)
 
     def sort_by_column(self, column):
         if column != 0:
@@ -536,9 +537,9 @@ class ArchivePage(QWidget):
 
         value = value_combo.currentText().strip()
 
-        if column in (1, 4, 5):  # Institution, Typology, Subtypology
+        if column in (1, 2, 5, 6):  # City, Institution, Typology, Subtypology
             mode = "exact"
-        elif column in (6, 7):  # Program, Comment
+        elif column in (7, 8):  # Program, Comment
             mode = "all_words"
         else:
             mode = mode_combo.currentData()  # Title
@@ -708,7 +709,7 @@ class ArchivePage(QWidget):
         self.proxy_model.set_price_range()
 
         for column in self.text_filters:
-            if column in (4, 5):
+            if column in (1, 2, 5, 6):
                 self.proxy_model.set_column_filter(column, [], "any")
             self.proxy_model.set_column_filter(column, "")
 

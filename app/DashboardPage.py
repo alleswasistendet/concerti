@@ -72,16 +72,6 @@ class DashboardPage(QWidget):
             "Dicembre",
         ]
 
-        self.institutions = sorted(
-            {
-                concert.institution.strip()
-                if concert.institution and concert.institution.strip()
-                else "Non specificata"
-                for concert in self.all_concerts
-            },
-            key=str.casefold,
-        )
-
         ## Setup filters
         filters_label = QLabel("Filtri")
         filters_label.setObjectName("sectionHeading")
@@ -95,6 +85,9 @@ class DashboardPage(QWidget):
         self.month_filter = MultiSelectComboBox()
         self.month_filter.search_edit.setPlaceholderText("Cerca mese...")
 
+        self.city_filter = MultiSelectComboBox()
+        self.city_filter.search_edit.setPlaceholderText("Cerca luogo...")
+
         self.typology_filter = MultiSelectComboBox()
         self.typology_filter.search_edit.setPlaceholderText("Cerca tipologia...")
 
@@ -106,6 +99,7 @@ class DashboardPage(QWidget):
 
         filters_layout.addWidget(self.year_filter, 1)
         filters_layout.addWidget(self.month_filter, 1)
+        filters_layout.addWidget(self.city_filter, 1)
         filters_layout.addWidget(self.typology_filter, 1)
         filters_layout.addWidget(self.institution_filter, 2)
 
@@ -131,6 +125,9 @@ class DashboardPage(QWidget):
         )
         self.month_filter.selectionChanged.connect(
             lambda values: self.update_filters(excluded_filter="months")
+        )
+        self.city_filter.selectionChanged.connect(
+            lambda values: self.update_filters(excluded_filter="cities")
         )
         self.typology_filter.selectionChanged.connect(
             lambda values: self.update_filters(excluded_filter="typologies")
@@ -194,8 +191,8 @@ class DashboardPage(QWidget):
         self.table.setModel(self.model)
 
         # Hide program and comment
-        self.table.setColumnHidden(6, True)
         self.table.setColumnHidden(7, True)
+        self.table.setColumnHidden(8, True)
 
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -301,20 +298,20 @@ class DashboardPage(QWidget):
 
     def adjust_column_width(self):
         # Resize only the first six visible columns
-        for column in range(6):
+        for column in range(7):
             self.table.resizeColumnToContents(column)
 
         # Distribute the remaining space among the first six columns
         available_width = self.table.viewport().width()
-        used_width = sum(self.table.columnWidth(column) for column in range(6))
+        used_width = sum(self.table.columnWidth(column) for column in range(7))
         remaining_width = available_width - used_width
 
         if remaining_width > 0:
             extra_width = remaining_width // 3
 
-            for column in (1, 2):
+            for column in (2, 3):
                 self.table.setColumnWidth(
-                    column, self.table.columnWidth(column) + extra_width * column
+                    column, self.table.columnWidth(column) + extra_width * (column - 1)
                 )
 
     ### Filters ###
@@ -325,6 +322,7 @@ class DashboardPage(QWidget):
                 self.month_names.index(month) + 1
                 for month in self.month_filter.selected_values()
             },
+            "cities": set(self.city_filter.selected_values()),
             "typologies": set(self.typology_filter.selected_values()),
             "institutions": set(self.institution_filter.selected_values()),
         }
@@ -346,6 +344,10 @@ class DashboardPage(QWidget):
         ):
             return False
 
+        city = concert.city or ""
+        if excluded != "cities" and filters["cities"] and city not in filters["cities"]:
+            return False
+
         if (
             excluded != "typologies"
             and filters["typologies"]
@@ -353,8 +355,11 @@ class DashboardPage(QWidget):
         ):
             return False
 
-        institution = concert.institution or "Non specificata"
-
+        institution = (
+            concert.institution.strip()
+            if concert.institution and concert.institution.strip()
+            else "Non specificata"
+        )
         return not (
             excluded != "institutions"
             and filters["institutions"]
@@ -367,6 +372,7 @@ class DashboardPage(QWidget):
         available = {
             "years": set(),
             "months": set(),
+            "cities": set(),
             "typologies": set(),
             "institutions": set(),
         }
@@ -388,11 +394,15 @@ class DashboardPage(QWidget):
                     month = int(date[5:7])
                     value.add(self.month_names[month - 1])
 
+                elif key == "cities" and concert.city and concert.city.strip():
+                    value.add(concert.city.strip())
+
                 elif key == "typologies" and concert.typology:
                     value.add(concert.typology)
 
                 elif key == "institutions":
-                    value.add(concert.institution or "Non specificata")
+                    institution = (concert.institution or "").strip()
+                    value.add(institution or "Non specificata")
 
         # Just update filters different from the one which has been modified
         if excluded_filter != "years":
@@ -403,6 +413,9 @@ class DashboardPage(QWidget):
                 [month for month in self.month_names if month in available["months"]],
                 sort=False,
             )
+
+        if excluded_filter != "cities":
+            self.city_filter.set_options(available["cities"])
 
         if excluded_filter != "typologies":
             self.typology_filter.set_options(available["typologies"])
@@ -486,6 +499,7 @@ class DashboardPage(QWidget):
         self.year_filter.set_selected_values([str(QDate.currentDate().year())])
         self.year_filter.clear_search()
         self.month_filter.clear()
+        self.city_filter.clear()
         self.typology_filter.clear()
         self.institution_filter.clear()
 

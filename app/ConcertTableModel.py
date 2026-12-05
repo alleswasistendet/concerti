@@ -6,6 +6,7 @@ from PySide6.QtCore import QAbstractTableModel, QDate, QLocale, QModelIndex, Qt
 class ConcertTableModel(QAbstractTableModel):
     HEADERS: ClassVar[list[str]] = [
         "Data",
+        "Luogo",
         "Istituzione",
         "Titolo",
         "Prezzo",
@@ -41,7 +42,7 @@ class ConcertTableModel(QAbstractTableModel):
             return None
 
         if role == Qt.ItemDataRole.TextAlignmentRole:
-            if index.column() in (0, 3):
+            if index.column() in (0, 4):
                 return Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             return None
 
@@ -64,6 +65,7 @@ class ConcertTableModel(QAbstractTableModel):
 
         values = [
             formatted_date,
+            concert.city,
             concert.institution,
             concert.title,
             f"{concert.price:.2f} €" if concert.price is not None else "0.00 €",

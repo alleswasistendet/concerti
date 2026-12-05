@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS concerts (
     id INTEGER PRIMARY KEY,
     concert_date TEXT NOT NULL,
+    city TEXT,
     institution TEXT,
     title TEXT NOT NULL,
     price REAL,

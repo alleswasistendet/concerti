@@ -47,7 +47,7 @@ class ImportExcelDialog(QDialog):
             f"{len(replace_result.skipped)} duplicati nel file, "
             f"{len(replace_result.errors)} errori."
         )
-        add_label.setWordWrap(True)
+        replace_label.setWordWrap(True)
         layout.addWidget(replace_label)
 
         details_label = QLabel("Dettaglio delle righe")
@@ -101,7 +101,7 @@ class ImportExcelDialog(QDialog):
                     )
 
             if result.skipped:
-                lines.append("\nDupicati ignorati:")
+                lines.append("\nDuplicati ignorati:")
 
                 for skipped in result.skipped:
                     lines.append(
@@ -134,7 +134,7 @@ class ImportExcelDialog(QDialog):
 
     def replace_concerts(self):
         dialog = ConfirmDialog(
-            title="Sostituisci arcihvio",
+            title="Sostituisci archivio",
             message=(
                 "Attenzione: tutti i concerti attualmente presenti nell'archivio verranno eliminati\n"
                 f"e sostituiti con {len(self.replace_result.concerts)} concerti dal file.\n\n"

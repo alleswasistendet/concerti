@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from database import database
-from database.models import Concert
+from database.Concert import Concert
 
 
 @pytest.fixture

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from database.database import add_concert, update_concert
+from database.database import add_concert, initialize_database, update_concert
 
 from .AlertDialog import AlertDialog
 from .ArchivePage import ArchivePage
@@ -368,6 +368,8 @@ if __name__ == "__main__":
     import os
 
     os.environ["QT_QPA_PLATFORMTHEME"] = "xdgdesktopportal"
+
+    initialize_database()
 
     app = QApplication(sys.argv)
 

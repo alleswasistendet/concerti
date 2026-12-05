@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from database.Concert import Concert
-from database.database import get_institutions
+from database.database import get_cities, get_institutions
 from database.typologies import load_typologies
 
 from .AlertDialog import AlertDialog
@@ -44,6 +44,19 @@ class ConcertDialog(QDialog):
         self.date_edit.setCalendarPopup(True)
         self.date_edit.setDisplayFormat("dd/MM/yyyy")
         self.date_edit.setDate(QDate.currentDate())
+
+        # City
+        self.city_edit = QComboBox()
+        self.city_edit.setEditable(True)
+        self.city_edit.addItems(get_cities())
+
+        self.city_edit.setCurrentIndex(-1)
+        self.city_edit.clearEditText()
+        self.city_edit.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+
+        completer = self.city_edit.completer()
+        completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
 
         # Institution
         self.institution_edit = QComboBox()
@@ -105,6 +118,7 @@ class ConcertDialog(QDialog):
 
         # Add widgets to form
         form.addRow("Data *", self.date_edit)
+        form.addRow("Luogo", self.city_edit)
         form.addRow("Istituzione", self.institution_edit)
         form.addRow("Titolo *", self.title_edit)
         form.addRow("Prezzo", price_layout)
@@ -139,6 +153,11 @@ class ConcertDialog(QDialog):
     def load_concert(self, concert):
         self.date_edit.setDate(QDate.fromString(concert.date, "yyyy-MM-dd"))
 
+        city = concert.city or ""
+        if city and self.city_edit.findText(city) == -1:
+            self.city_edit.addItem(city)
+        self.city_edit.setCurrentText(city)
+
         institution = concert.institution or ""
         if institution and self.institution_edit.findText(institution) == -1:
             self.institution_edit.addItem(institution)
@@ -165,6 +184,7 @@ class ConcertDialog(QDialog):
         return Concert(
             date=self.date_edit.date().toString("yyyy-MM-dd"),
             title=self.title_edit.text().strip(),
+            city=self.city_edit.currentText().strip() or None,
             institution=self.institution_edit.currentText().strip() or None,
             price=float(price_text) if price_text else 0.0,
             typology=self.typology_edit.currentText().strip() or None,

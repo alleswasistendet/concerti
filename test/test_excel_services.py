@@ -18,6 +18,7 @@ def sample_concert():
         Concert(
             date="2026-11-22",
             title="Elektra",
+            city="Zurich",
             institution="Opernhaus Zurich",
             price=35.0,
             typology="Opera",
@@ -28,6 +29,7 @@ def sample_concert():
         Concert(
             date="2026-11-27",
             title="Concerto",
+            city="Milano",
             institution="Sinfonica di Milano",
             price=15.0,
             typology="Concerto",
@@ -77,15 +79,19 @@ def test_export_writes_correct_data(tmp_path, sample_concert):
     assert worksheet.max_row == 3
 
     assert worksheet["A1"].value == "Data"
-    assert worksheet["B1"].value == "Istituzione"
-    assert worksheet["C1"].value == "Titolo"
+    assert worksheet["B1"].value == "Luogo"
+    assert worksheet["C1"].value == "Istituzione"
+    assert worksheet["D1"].value == "Titolo"
+    assert worksheet["E1"].value == "Prezzo"
 
-    assert worksheet["B2"].value == "Opernhaus Zurich"
-    assert worksheet["C2"].value == "Elektra"
-    assert worksheet["D2"].value == 35.0
+    assert worksheet["B2"].value == "Zurich"
+    assert worksheet["C2"].value == "Opernhaus Zurich"
+    assert worksheet["D2"].value == "Elektra"
+    assert worksheet["E2"].value == 35.0
 
-    assert worksheet["C3"].value == "Concerto"
-    assert worksheet["D3"].value == 15.0
+    assert worksheet["B3"].value == "Milano"
+    assert worksheet["D3"].value == "Concerto"
+    assert worksheet["E3"].value == 15.0
 
     workbook.close()
 
@@ -98,11 +104,11 @@ def test_export_uses_correct_excel_types(tmp_path, sample_concert):
     workbook = load_workbook(file_path, data_only=True)
     worksheet = workbook.active
 
-    assert isinstance(worksheet["A2"].value, (date,))
-    assert isinstance(worksheet["D2"].value, (int, float))
+    assert isinstance(worksheet["A2"].value, date)
+    assert isinstance(worksheet["E2"].value, (int, float))
 
     assert worksheet["A2"].number_format == "DD/MM/YYYY"
-    assert worksheet["D2"].number_format == '#,##0.00 "€"'
+    assert worksheet["E2"].number_format == '#,##0.00 "€"'
 
     workbook.close()
 

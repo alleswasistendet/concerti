@@ -19,13 +19,14 @@ def convert_to_concert(row: tuple) -> Concert:
 
     return Concert(
         date=row[1],
-        institution=row[2],
-        title=row[3],
-        price=row[4],
-        typology=row[5],
-        subtypology=row[6],
-        program=row[7],
-        comment=row[8],
+        city=row[2],
+        institution=row[3],
+        title=row[4],
+        price=row[5],
+        typology=row[6],
+        subtypology=row[7],
+        program=row[8],
+        comment=row[9],
     )
 
 
@@ -60,13 +61,13 @@ def add_concert(concert: Concert) -> int:
         cursor = connection.execute(
             """
                 INSERT INTO concerts (
-                    concert_date, institution, title, price,
-                    typology, subtypology, program, comment
+                    concert_date, city, institution, title, price, typology, subtypology, program, comment
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
             (
                 concert.date,
+                concert.city,
                 concert.institution,
                 concert.title,
                 concert.price,
@@ -87,13 +88,14 @@ def add_concerts(concerts: list[Concert]) -> int:
         cursor = connection.executemany(
             """
             INSERT INTO concerts (
-                concert_date, institution, title, price, typology, subtypology, program, comment
+                concert_date, city, institution, title, price, typology, subtypology, program, comment
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
                     concert.date,
+                    concert.city,
                     concert.institution,
                     concert.title,
                     concert.price,
@@ -118,13 +120,14 @@ def replace_concerts(concerts: list[Concert]) -> int:
         connection.executemany(
             """
             INSERT INTO concerts (
-                concert_date, institution, title, price, typology, subtypology, program, comment
+                concert_date, city, institution, title, price, typology, subtypology, program, comment
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [
                 (
                     concert.date,
+                    concert.city,
                     concert.institution,
                     concert.title,
                     concert.price,
@@ -162,6 +165,21 @@ def get_concert(concert_id: int) -> tuple[int, Concert] | None:
         if row is None:
             return None
         return row[0], convert_to_concert(row)
+
+
+def get_cities():
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            """
+            SELECT DISTINCT city
+            FROM concerts
+            WHERE city IS NOT NULL
+                AND TRIM(city) != ''
+            ORDER BY city COLLATE NOCASE
+            """
+        )
+
+        return [row[0] for row in cursor.fetchall()]
 
 
 def get_institutions():
@@ -206,6 +224,7 @@ def update_concert(
             UPDATE concerts
             SET
                 concert_date = ?,
+                city = ?,
                 institution = ?,
                 title = ?,
                 price = ?,
@@ -217,6 +236,7 @@ def update_concert(
             """,
             (
                 concert.date,
+                concert.city,
                 concert.institution,
                 concert.title,
                 concert.price,

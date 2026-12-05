@@ -13,6 +13,7 @@ from database.Concert import Concert
 ### Excel structure ###
 HEADERS = [
     "Data",
+    "Luogo",
     "Istituzione",
     "Titolo",
     "Prezzo",
@@ -24,6 +25,7 @@ HEADERS = [
 
 COLUMN_WIDTHS = {
     "Data": 14,
+    "Luogo": 24,
     "Istituzione": 24,
     "Titolo": 32,
     "Prezzo": 14,
@@ -181,6 +183,7 @@ def export_concerts_to_excel(
         worksheet.append(
             [
                 concert_date,
+                concert.city,
                 concert.institution,
                 concert.title,
                 concert.price,
@@ -194,7 +197,7 @@ def export_concerts_to_excel(
         row_number = worksheet.max_row
 
         worksheet.cell(row_number, 1).number_format = "DD/MM/YYYY"
-        worksheet.cell(row_number, 4).number_format = '#,##0.00 "€"'
+        worksheet.cell(row_number, 5).number_format = '#,##0.00 "€"'
 
         for cell in worksheet[row_number]:
             cell.alignment = Alignment(vertical="top", wrap_text=True)
@@ -295,6 +298,7 @@ def import_concerts_from_excel(
                     raise ValueError("Il titolo è obbligatorio.")
 
                 institution = parse_optional_text(get_value("Istituzione"))
+                city = parse_optional_text(get_value("Luogo"))
                 price = parse_price(get_value("Prezzo"))
                 typology = parse_optional_text(get_value("Tipologia"))
                 subtypology = parse_optional_text(get_value("Sottotipologia"))
@@ -304,6 +308,7 @@ def import_concerts_from_excel(
                 concert = Concert(
                     date=concert_date,
                     title=title,
+                    city=city,
                     institution=institution,
                     price=price,
                     typology=typology,
