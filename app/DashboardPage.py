@@ -129,13 +129,13 @@ class DashboardPage(QWidget):
             lambda values: self.update_filters(excluded_filter="years")
         )
         self.month_filter.selectionChanged.connect(
-            lambda values: self.update_filters(excluded_filters="months")
+            lambda values: self.update_filters(excluded_filter="months")
         )
         self.typology_filter.selectionChanged.connect(
             lambda values: self.update_filters(excluded_filter="typologies")
         )
         self.institution_filter.selectionChanged.connect(
-            lambda values: self.update_filters("institutions")
+            lambda values: self.update_filters(excluded_filter="institutions")
         )
 
         ### Statistics ###
@@ -331,25 +331,34 @@ class DashboardPage(QWidget):
     def concert_matches_filters(self, concert, filters, excluded=None):
         date = concert.date or ""
 
-        if excluded != "years" and filters["years"]:
-            if not date or date[:4] not in filters["years"]:
-                return False
+        if (
+            excluded != "years"
+            and filters["years"]
+            and (not date or date[:4] not in filters["years"])
+        ):
+            return False
 
-        if excluded != "months" and filters["months"]:
-            if not date or int(date[5:7]) not in filters["months"]:
-                return False
+        if (
+            excluded != "months"
+            and filters["months"]
+            and (not date or int(date[5:7]) not in filters["months"])
+        ):
+            return False
 
-        if excluded != "typologies" and filters["typologies"]:
-            if (concert.typology or "") not in filters["typologies"]:
-                return False
+        if (
+            excluded != "typologies"
+            and filters["typologies"]
+            and (concert.typology or "") not in filters["typologies"]
+        ):
+            return False
 
         institution = concert.institution or "Non specificata"
 
-        if excluded != "institutions" and filters["institutions"]:
-            if institution not in filters["institutions"]:
-                return False
-
-        return True
+        return not (
+            excluded != "institutions"
+            and filters["institutions"]
+            and institution not in filters["institutions"]
+        )
 
     def refresh_filter_options(self, excluded_filter=None):
         filters = self.get_selected_filters()
@@ -470,7 +479,8 @@ class DashboardPage(QWidget):
         self.update_institution_chart()
 
     def reset_filters(self):
-        self.year_filter.clear()
+        self.year_filter.set_selected_values([str(QDate.currentDate().year())])
+        self.year_filter.clear_search()
         self.month_filter.clear()
         self.typology_filter.clear()
         self.institution_filter.clear()

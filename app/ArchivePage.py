@@ -675,7 +675,8 @@ class ArchivePage(QWidget):
 
     def reset_filters(self):
         # Year and month
-        self.year_filter.clear()
+        self.year_filter.set_selected_values([str(QDate.currentDate().year())])
+        self.year_filter.clear_search()
         self.month_filter.clear()
 
         # Base date

@@ -1,8 +1,8 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QSettings, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -21,9 +21,9 @@ from .AlertDialog import AlertDialog
 from .ArchivePage import ArchivePage
 from .ConcertDialog import ConcertDialog
 from .DashboardPage import DashboardPage
+from .MultiSelectComboBox import MultiSelectComboBox
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
-from .MultiSelectComboBox import MultiSelectComboBox
 
 
 class ConcertiApp(QMainWindow):
@@ -151,6 +151,9 @@ class ConcertiApp(QMainWindow):
         main_layout.addWidget(self.sidebar)
         main_layout.addWidget(self.pages)
 
+        # Shortcut
+        self.setup_shortcut()
+
     def create_page(self, title, description):
         page = QWidget()
         layout = QVBoxLayout(page)
@@ -171,7 +174,13 @@ class ConcertiApp(QMainWindow):
 
     def change_page(self, index):
         self.pages.setCurrentIndex(index)
+        self.navigation.button(index).setChecked(True)
+
         self.new_concert_button.setEnabled(index != 2)
+
+        if index == 1:
+            self.focus_archive_table(select_first=True)
+
         self.update_window_minimum_size()
 
     def open_new_concert_dialog(self):
@@ -257,6 +266,98 @@ class ConcertiApp(QMainWindow):
             minimum_width,
             minimum_height,
         )
+
+    def setup_shortcut(self):
+        self.shortcuts = []
+
+        # Navigation
+        shortcuts = {
+            "Ctrl+1": lambda: self.change_page(0),
+            "Ctrl+2": lambda: self.change_page(1),
+            "Ctrl+,": lambda: self.change_page(2),
+            "Ctrl+N": self.open_new_concert_dialog,
+            "Ctrl+F": self.focus_filters,
+            "Ctrl+R": self.reset_current_filters,
+        }
+
+        for key, callback in shortcuts.items():
+            shortcut = QShortcut(QKeySequence(key), self)
+            shortcut.setContext(Qt.ShortcutContext.ApplicationShortcut)
+            shortcut.activated.connect(callback)
+            self.shortcuts.append(shortcut)
+
+        # Space: edit selected concert in Archive
+        self.archive_space_shortcut = QShortcut(
+            QKeySequence(Qt.Key.Key_Space),
+            self.archive_page.table,
+        )
+        self.archive_space_shortcut.setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        self.archive_space_shortcut.activated.connect(self.edit_selected_concert)
+
+    def focus_filters(self):
+        current_page = self.pages.currentWidget()
+
+        if current_page is self.archive_page:
+            # If filters are already open, close them
+            if self.archive_page.filter_panel.maximumHeight() > 0:
+                self.archive_page.year_filter.close_popup()
+                self.archive_page.toggle_filters()
+                self.focus_archive_table()
+                return
+
+            self.archive_page.toggle_filters()
+
+            # Wait for the opening animation before showing the popup
+            QTimer.singleShot(
+                260,
+                lambda: (
+                    self.focus_filter_combo(self.archive_page.year_filter)
+                    if self.pages.currentWidget() is self.archive_page
+                    and self.archive_page.filter_panel.maximumHeight() > 0
+                    else None
+                ),
+            )
+        elif current_page is self.dashboard_page:
+            self.focus_filter_combo(self.dashboard_page.year_filter)
+
+    def focus_filter_combo(self, combo):
+        if combo.popup.isVisible():
+            combo.close_popup()
+        else:
+            combo.search_edit.setFocus()
+            combo.show_popup()
+
+    def focus_archive_table(self, select_first=False):
+        table = self.archive_page.table
+        proxy_model = self.archive_page.proxy_model
+
+        if select_first:
+            table.clearSelection()
+
+            if proxy_model.rowCount() > 0:
+                first_index = proxy_model.index(0, 0)
+                table.selectRow(0)
+                table.setCurrentIndex(first_index)
+
+        table.setFocus()
+
+    def reset_current_filters(self):
+        current_page = self.pages.currentWidget()
+
+        if current_page is self.archive_page:
+            self.archive_page.reset_filters()
+        elif current_page is self.dashboard_page:
+            self.dashboard_page.reset_filters()
+
+    def edit_selected_concert(self):
+        index = self.archive_page.table.currentIndex()
+
+        if not index.isValid():
+            return
+
+        self.archive_page.edit_concert(index)
 
     def closeEvent(self, event):
         self.settings.setValue("window/geometry", self.saveGeometry())
