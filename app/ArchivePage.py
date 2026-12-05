@@ -509,8 +509,8 @@ class ArchivePage(QWidget):
         self.refresh_filter_options(excluded_calendar=excluded_calendar)
 
     def update_price_filter(self, min_price, max_price):
-        self.price_min_label.setText(f"{min_price / 100:.2f} €")
-        self.price_max_label.setText(f"{max_price / 100:.2f} €")
+        self.price_min_label.setText(f"{min_price / 100:,.2f} €")
+        self.price_max_label.setText(f"{max_price / 100:,.2f} €")
         self.proxy_model.set_price_range(min_price / 100, max_price / 100)
         self.refresh_filter_options()
 
@@ -527,8 +527,8 @@ class ArchivePage(QWidget):
         self.price_slider.setRange(min_price, max_price)
         self.price_slider.setValues(min_price, max_price)
 
-        self.price_min_label.setText(f"{min_price / 100:.2f} €")
-        self.price_max_label.setText(f"{max_price / 100:.2f} €")
+        self.price_min_label.setText(f"{min_price / 100:,.2f} €")
+        self.price_max_label.setText(f"{max_price / 100:,.2f} €")
 
         self.proxy_model.set_price_range()
 
@@ -639,8 +639,8 @@ class ArchivePage(QWidget):
         self.price_slider.setValues(current_min, current_max)
 
         # Update labels
-        self.price_min_label.setText(f"{current_min / 100:.2f} €")
-        self.price_max_label.setText(f"{current_max / 100:.2f} €")
+        self.price_min_label.setText(f"{current_min / 100:,.2f} €")
+        self.price_max_label.setText(f"{current_max / 100:,.2f} €")
 
         ### Refresh text filters ###
         for column, (value_combo, _) in self.text_filters.items():
@@ -739,12 +739,12 @@ class ArchivePage(QWidget):
     def update_statistics(self):
         statistics = self.compute_statistics()
 
-        self.event_stat.setText(f"Eventi: {statistics['event_count']}")
-        self.total_price_stat.setText(f"Totale: {statistics['total_price']:.2f} €")
+        self.event_stat.setText(f"Eventi: {statistics['event_count']:,.0f}")
+        self.total_price_stat.setText(f"Totale: {statistics['total_price']:,.2f} €")
 
         average_price = statistics["average_price"]
         self.average_price_stat.setText(
-            f"Prezzo medio: {average_price:.2f} €"
+            f"Prezzo medio: {average_price:,.2f} €"
             if average_price is not None
             else "Prezzo medio: —"
         )

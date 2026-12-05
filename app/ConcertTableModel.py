@@ -68,7 +68,7 @@ class ConcertTableModel(QAbstractTableModel):
             concert.city,
             concert.institution,
             concert.title,
-            f"{concert.price:.2f} €" if concert.price is not None else "0.00 €",
+            f"{concert.price:,.2f} €" if concert.price is not None else "0.00 €",
             concert.typology,
             concert.subtypology,
             concert.program,

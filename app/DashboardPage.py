@@ -510,14 +510,14 @@ class DashboardPage(QWidget):
         statistics = compute_statistics(self.filtered_concerts)
 
         self.event_count_value.setText(str(statistics["event_count"]))
-        self.total_price_value.setText(f"{statistics['total_price']:.2f} €")
+        self.total_price_value.setText(f"{statistics['total_price']:,.2f} €")
 
         average_price = statistics["average_price"]
 
         if average_price is None:
             self.average_price_value.setText("—")
         else:
-            self.average_price_value.setText(f"{average_price:.2f} €")
+            self.average_price_value.setText(f"{average_price:,.2f} €")
 
     def create_stat_card(self, title):
         card = QFrame()
@@ -636,7 +636,7 @@ class DashboardPage(QWidget):
         annotations = []
         for bar, value in zip(bars, values):
             annotation = ax.annotate(
-                f"{value:.0f} €",
+                f"{value:,.0f} €",
                 xy=(
                     bar.get_x() + bar.get_width() / 2,
                     0,

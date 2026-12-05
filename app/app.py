@@ -373,6 +373,9 @@ def main():
 
     app = QApplication(sys.argv)
 
+    app.setApplicationName("Concerti")
+    app.setDesktopFileName("concerti")
+
     settings = QSettings("PythonConcerti", "Concerti")
     theme_mode = settings.value("appearance/theme", "system", type=str)
 
