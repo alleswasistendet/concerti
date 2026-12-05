@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Concerti
+Comment=Archivio dei concerti
+Exec=/opt/concerti/main.bin
+Icon=concerti
+Terminal=false
+Type=Application
+Categories=Office;

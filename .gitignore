@@ -16,3 +16,6 @@ database/concerti.db
 
 # IDE
 .vscode/
+
+# Build
+dist/
