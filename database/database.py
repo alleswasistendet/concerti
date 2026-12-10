@@ -265,3 +265,135 @@ def delete_concert(concert_id: int) -> bool:
         connection.commit()
 
         return cursor.rowcount > 0
+
+
+def add_future_concert(concert: Concert) -> int:
+    """Insert a future concert and return its ID."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO future_concerts (
+                concert_date, city, institution, title, price, typology, subtypology, program, comment
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                concert.date,
+                concert.city,
+                concert.institution,
+                concert.title,
+                concert.price,
+                concert.typology,
+                concert.subtypology,
+                concert.program,
+                concert.comment,
+            ),
+        )
+
+        return cursor.lastrowid
+
+
+def get_future_concerts() -> list[tuple[int, Concert]]:
+    """Return all future concerts, ordered by date."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            "SELECT * FROM future_concerts ORDER BY concert_date ASC, id ASC"
+        )
+
+        return [(row[0], convert_to_concert(row)) for row in cursor.fetchall()]
+
+
+def get_overdue_future_concerts(today: str) -> list[tuple[int, Concert]]:
+    """Return future concerts whose date is in the past."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            SELECT * FROM future_concerts
+            WHERE concert_date < ?
+            ORDER BY concert_date ASC, id ASC
+            """,
+            (today,),
+        )
+
+        return [(row[0], convert_to_concert(row)) for row in cursor.fetchall()]
+
+
+def update_future_concert(concert_id: int, concert: Concert) -> bool:
+    """Update a future concert."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            UPDATE future_concerts
+            SET
+                concert_date = ?,
+                city = ?,
+                institution = ?,
+                title = ?,
+                price = ?,
+                typology = ?,
+                subtypology = ?,
+                program = ?,
+                comment = ?
+            WHERE id = ?
+            """,
+            (
+                concert.date,
+                concert.city,
+                concert.institution,
+                concert.title,
+                concert.price,
+                concert.typology,
+                concert.subtypology,
+                concert.program,
+                concert.comment,
+                concert_id,
+            ),
+        )
+
+        return cursor.rowcount > 0
+
+
+def delete_future_concert(concert_id: int) -> bool:
+    """Delete a future concert."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            "DELETE FROM future_concerts WHERE id = ?",
+            (concert_id,),
+        )
+
+        return cursor.rowcount > 0
+
+
+def move_future_concerts(concert_ids: list[int]) -> int:
+    """Move selected future concerts into the official archive."""
+
+    if not concert_ids:
+        return 0
+
+    placeholders = ", ".join("?" for _ in concert_ids)
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            f"""
+            INSERT INTO concerts (concert_date, city, institution, title, price, typology, subtypology, program, comment)
+            SELECT
+                concert_date, city, institution, title, price, typology, subtypology, program, comment
+            FROM future_concerts
+            WHERE id IN ({placeholders})
+            """,
+            concert_ids,
+        )
+
+        moved_count = cursor.rowcount
+
+        connection.execute(
+            f"DELETE FROM future_concerts WHERE id IN ({placeholders})",
+            concert_ids,
+        )
+
+        return moved_count
