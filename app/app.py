@@ -22,6 +22,7 @@ from database.database import (
     get_overdue_future_concerts,
     initialize_database,
     update_concert,
+    update_future_concert,
 )
 
 from .AlertDialog import AlertDialog
@@ -234,7 +235,10 @@ class ConcertiApp(QMainWindow):
             updated_concert = dialog.get_concert()
 
             try:
-                update_concert(concert_id, updated_concert)
+                if self.pages.currentWidget() == self.future_events_page:
+                    update_future_concert(concert_id, updated_concert)
+                else:
+                    update_concert(concert_id, updated_concert)
                 self.concert_changed.emit()
 
             except sqlite3.Error as error:
