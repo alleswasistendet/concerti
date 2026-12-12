@@ -465,14 +465,17 @@ class ArchivePage(QWidget):
 
         source_rows = [self.proxy_model.mapToSource(index) for index in selected_rows]
         concert_ids = [self.model.concerts[index.row()][0] for index in source_rows]
+        count = len(concert_ids)
 
-        message = (
-            f"Eliminare {len(concert_ids)} eventi?"
-            if len(concert_ids) > 1
-            else "Eliminare l'evento?"
+        message = f"Eliminare {count} eventi?" if count > 1 else "Eliminare l'evento?"
+
+        dialog = ConfirmDialog(
+            "Elimina",
+            message,
+            "Sì",
+            "No",
+            self.window(),
         )
-
-        dialog = ConfirmDialog("Elimina", message, "Sì", "No", self.window())
 
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return

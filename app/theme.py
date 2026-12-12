@@ -85,6 +85,8 @@ def get_stylesheet(dark: bool) -> str:
         "border": "#45454b" if dark else "#d5d4d2",
         "button": "#2b2b30" if dark else "#e8e7e5",
         "button_hover": "#35353b" if dark else "#deddda",
+        "badge": "#d64545",
+        "badge_text": "#ffffff",
         "sidebar": "#2b2b30" if dark else "#eeedeb",
         "sidebar_border": "#45454b" if dark else "#d5d4d2",
         "sidebar_text": "#e5e5e8" if dark else "#454545",
@@ -157,6 +159,15 @@ def get_stylesheet(dark: bool) -> str:
 
         QWidget#sidebar QPushButton:checked {{
             background-color: {colors["sidebar_checked"]};
+        }}
+
+        /* Future events badge */
+        QLabel#futureEventsBadge {{
+            background-color: {colors["badge"]};
+            color: {colors["badge_text"]};
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: bold;
         }}
 
         /* Statistics cards */

@@ -1,7 +1,8 @@
+import sqlite3
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QDate, QSettings, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,12 +16,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from database.database import add_concert, initialize_database, update_concert
+from database.database import (
+    add_concert,
+    add_future_concert,
+    get_overdue_future_concerts,
+    initialize_database,
+    update_concert,
+)
 
 from .AlertDialog import AlertDialog
 from .ArchivePage import ArchivePage
 from .ConcertDialog import ConcertDialog
 from .DashboardPage import DashboardPage
+from .FutureEventsPage import FutureEventsPage
 from .MultiSelectComboBox import MultiSelectComboBox
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
@@ -69,12 +77,15 @@ class ConcertiApp(QMainWindow):
 
         self.pages = QStackedWidget()
 
+        self.dashboard_page = DashboardPage()
+        self.concert_changed.connect(self.refresh_concerts)
+
         self.archive_page = ArchivePage()
         self.archive_page.edit_requested.connect(self.open_edit_concert_dialog)
         self.archive_page.concert_changed.connect(self.refresh_concerts)
 
-        self.dashboard_page = DashboardPage()
-        self.concert_changed.connect(self.refresh_concerts)
+        self.future_events_page = FutureEventsPage()
+        self.future_events_page.edit_requested.connect(self.open_edit_concert_dialog)
 
         self.settings_page = SettingsPage(self.theme_mode)
         self.settings_page.theme_changed.connect(self.change_theme)
@@ -83,6 +94,7 @@ class ConcertiApp(QMainWindow):
         sections = [
             ("Dashboard\n(Ctrl+1)", self.dashboard_page, "layout-dashboard"),
             ("Archivio\n(Ctrl+2)", self.archive_page, "archive"),
+            ("Eventi futuri\n(Ctrl+3)", self.future_events_page, "future-events"),
         ]
 
         self.icon_path = Path(__file__).resolve().parent / "icons"
@@ -103,7 +115,17 @@ class ConcertiApp(QMainWindow):
             self.navigation.addButton(button, index)
             sidebar_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignCenter)
 
+            if index == 2:
+                self.future_events_badge = QLabel(button)
+                self.future_events_badge.setFixedSize(20, 20)
+                self.future_events_badge.move(28, 0)
+                self.future_events_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.future_events_badge.setObjectName("futureEventsBadge")
+                self.future_events_badge.hide()
+
             self.pages.addWidget(page)
+
+        self.update_future_events_badge()
 
         # New event button
         self.new_concert_button = QPushButton()
@@ -135,7 +157,7 @@ class ConcertiApp(QMainWindow):
 
         self.sidebar_icon_buttons[settings_button] = "settings"
 
-        self.navigation.addButton(settings_button, 2)
+        self.navigation.addButton(settings_button, 3)
         sidebar_layout.addWidget(
             settings_button, alignment=Qt.AlignmentFlag.AlignCenter
         )
@@ -176,7 +198,7 @@ class ConcertiApp(QMainWindow):
         self.pages.setCurrentIndex(index)
         self.navigation.button(index).setChecked(True)
 
-        self.new_concert_button.setEnabled(index != 2)
+        self.new_concert_button.setEnabled(index != 3)
 
         if index == 1:
             self.focus_archive_table(select_first=True)
@@ -190,10 +212,14 @@ class ConcertiApp(QMainWindow):
             concert = dialog.get_concert()
 
             try:
-                add_concert(concert)
+                if self.pages.currentWidget() == self.future_events_page:
+                    add_future_concert(concert)
+                else:
+                    add_concert(concert)
+
                 self.concert_changed.emit()
 
-            except Exception as error:  # noqa: BLE001
+            except sqlite3.Error as error:
                 dialog = AlertDialog(
                     title="Errore",
                     message=f"Impossibile salvare l'evento:\n{error}",
@@ -211,7 +237,7 @@ class ConcertiApp(QMainWindow):
                 update_concert(concert_id, updated_concert)
                 self.concert_changed.emit()
 
-            except Exception as error:  # noqa: BLE001
+            except sqlite3.Error as error:
                 dialog = AlertDialog(
                     title="Errore",
                     message=f"Impossibile aggiornare l'evento:\n{error}",
@@ -220,14 +246,25 @@ class ConcertiApp(QMainWindow):
                 dialog.exec()
 
     def refresh_concerts(self):
-        self.archive_page.reload_concerts()
         self.dashboard_page.refresh_data()
+        self.archive_page.reload_concerts()
+        self.future_events_page.reload_concerts()
+        self.update_future_events_badge()
 
     def update_sidebar_icons(self, dark: bool):
         icon_theme = "dark" if dark else "light"
 
         for button, icon_name in self.sidebar_icon_buttons.items():
             button.setIcon(QIcon(str(self.icon_path / f"{icon_name}-{icon_theme}.svg")))
+
+    def update_future_events_badge(self):
+        today = QDate.currentDate().toString("yyyy-MM-dd")
+        overdue = get_overdue_future_concerts(today)
+
+        count = len(overdue)
+
+        self.future_events_badge.setText(str(count))
+        self.future_events_badge.setVisible(count > 0)
 
     def change_theme(self, theme_mode: str):
         self.theme_mode = theme_mode
@@ -274,7 +311,8 @@ class ConcertiApp(QMainWindow):
         shortcuts = {
             "Ctrl+1": lambda: self.change_page(0),
             "Ctrl+2": lambda: self.change_page(1),
-            "Ctrl+,": lambda: self.change_page(2),
+            "Ctrl+3": lambda: self.change_page(2),
+            "Ctrl+,": lambda: self.change_page(3),
             "Ctrl+N": self.open_new_concert_dialog,
             "Ctrl+F": self.focus_filters,
             "Ctrl+R": self.reset_current_filters,
@@ -294,7 +332,21 @@ class ConcertiApp(QMainWindow):
         self.archive_space_shortcut.setContext(
             Qt.ShortcutContext.WidgetWithChildrenShortcut
         )
-        self.archive_space_shortcut.activated.connect(self.edit_selected_concert)
+        self.archive_space_shortcut.activated.connect(
+            self.edit_selected_concert_in_archive_page
+        )
+
+        # Space: edit selected concert in Future Events
+        self.future_events_space_shortcut = QShortcut(
+            QKeySequence(Qt.Key.Key_Space),
+            self.future_events_page.table,
+        )
+        self.future_events_space_shortcut.setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        self.future_events_space_shortcut.activated.connect(
+            self.edit_selected_concert_in_future_events_page
+        )
 
     def focus_filters(self):
         current_page = self.pages.currentWidget()
@@ -351,13 +403,21 @@ class ConcertiApp(QMainWindow):
         elif current_page is self.dashboard_page:
             self.dashboard_page.reset_filters()
 
-    def edit_selected_concert(self):
+    def edit_selected_concert_in_archive_page(self):
         index = self.archive_page.table.currentIndex()
 
         if not index.isValid():
             return
 
         self.archive_page.edit_concert(index)
+
+    def edit_selected_concert_in_future_events_page(self):
+        index = self.future_events_page.table.currentIndex()
+
+        if not index.isValid():
+            return
+
+        self.future_events_page.edit_concert(index)
 
     def closeEvent(self, event):
         self.settings.setValue("window/geometry", self.saveGeometry())
