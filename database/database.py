@@ -4,6 +4,7 @@ from contextlib import closing
 from pathlib import Path
 
 from database.Concert import Concert
+from database.Trip import Trip, TripExpense
 
 DATABASE_DIR = (
     Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "concerti"
@@ -40,7 +41,10 @@ def convert_to_concert(row: tuple) -> Concert:
 
 def get_connection(database_path: Path = DATABASE_PATH) -> sqlite3.Connection:
     """Open a connection to the concerts DB."""
-    return sqlite3.connect(database_path)
+
+    connection = sqlite3.connect(database_path)
+    connection.execute("PRAGMA foreign_keys = ON")
+    return connection
 
 
 def initialize_database(database_path: Path = DATABASE_PATH) -> None:
@@ -397,3 +401,153 @@ def move_future_concerts(concert_ids: list[int]) -> int:
         )
 
         return moved_count
+
+
+###########################
+#### Trip DB functions ####
+###########################
+
+
+def add_trip(trip: Trip) -> int:
+    """Insert a trip and return its ID."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO trips (location, start_date, end_date)
+            VALUES (?, ?, ?)
+            """,
+            (trip.location, trip.start_date, trip.end_date),
+        )
+
+        return cursor.lastrowid
+
+
+def get_trips() -> list[tuple[int, Trip, float, bool]]:
+    """Return all trips with their total expenses and completion status."""
+
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            """
+            SELECT
+                trips.id,
+                trips.location,
+                trips.start_date,
+                trips.end_date,
+                COALESCE(SUM(trip_expenses.price), 0),
+                COUNT(trip_expenses.id)
+            FROM trips
+            LEFT JOIN trip_expenses
+                ON trips.id = trip_expenses.trip_id
+            GROUP BY trips.id
+            ORDER BY trips.start_date DESC, trips.id DESC
+            """
+        )
+
+        return [
+            (
+                row[0],
+                Trip(
+                    location=row[1],
+                    start_date=row[2],
+                    end_date=row[3],
+                ),
+                row[4],
+                row[5] > 0,
+            )
+            for row in cursor.fetchall()
+        ]
+
+
+def update_trip(trip_id: int, trip: Trip) -> bool:
+    """Update a trip and return whether it existed."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            UPDATE trips
+            SET
+                location = ?,
+                start_date = ?,
+                end_date = ?
+            WHERE id = ?
+            """,
+            (trip.location, trip.start_date, trip.end_date, trip_id),
+        )
+
+        return cursor.rowcount > 0
+
+
+def delete_trip(trip_id: int) -> bool:
+    """Delete a trip and its associated expenses."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            "DELETE FROM trips WHERE id = ?",
+            (trip_id,),
+        )
+
+        return cursor.rowcount > 0
+
+
+def add_trip_expense(trip_id: int, expense: TripExpense) -> int:
+    """Insert an expense for a trip and return its ID."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO trip_expenses (trip_id, category, price)
+            VALUES (?, ?, ?)
+            """,
+            (trip_id, expense.category, expense.price),
+        )
+
+        return cursor.lastrowid
+
+
+def get_trip_expenses(trip_id: int) -> list[tuple[int, TripExpense]]:
+    """Return all expenses associated with a trip."""
+
+    with closing(get_connection()) as connection:
+        cursor = connection.execute(
+            """
+            SELECT id, category, price
+            FROM trip_expenses
+            WHERE trip_id = ?
+            ORDER BY id
+            """,
+            (trip_id,),
+        )
+
+        return [
+            (row[0], TripExpense(category=row[1], price=row[2]))
+            for row in cursor.fetchall()
+        ]
+
+
+def update_trip_expenses(expense_id: int, expense: TripExpense) -> bool:
+    """Update an expense and return whether it existed."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            """
+            UPDATE trip_expenses
+            SET category = ?, price = ?
+            WHERE id = ?
+            """,
+            (expense.category, expense.price, expense_id),
+        )
+
+        return cursor.rowcount > 0
+
+
+def delete_trip_expense(expense_id: int) -> bool:
+    """Delete an expense and return whether it existed."""
+
+    with closing(get_connection()) as connection, connection:
+        cursor = connection.execute(
+            "DELETE FROM trip_expenses WHERE id = ?",
+            (expense_id,),
+        )
+
+        return cursor.rowcount > 0

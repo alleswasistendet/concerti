@@ -4,6 +4,7 @@ import pytest
 
 from database import database
 from database.Concert import Concert
+from database.Trip import Trip, TripExpense
 
 
 @pytest.fixture
@@ -15,10 +16,13 @@ def test_database(tmp_path, monkeypatch):
     # Initialize the temporary DB
     database.initialize_database(database_path)
 
-    # USe the temprary DB for all test operations
-    monkeypatch.setattr(
-        database, "get_connection", lambda: sqlite3.connect(database_path)
-    )
+    # Use the temprary DB for all test operations
+    def get_test_connection():
+        connection = sqlite3.connect(database_path)
+        connection.execute("PRAGMA foreign_keys = ON")
+        return connection
+
+    monkeypatch.setattr(database, "get_connection", get_test_connection)
 
     return database_path
 
@@ -269,3 +273,43 @@ def test_move_empty_future_concerts(test_database):
     assert database.move_future_concerts([]) == 0
     assert database.get_concerts() == []
     assert database.get_future_concerts() == []
+
+
+def test_add_and_get_trips(test_database):
+    trip1 = Trip(
+        location="Berlin",
+        start_date="2026-09-18",
+        end_date="2026-09-20",
+    )
+    trip2 = Trip(
+        location="Munchen",
+        start_date="2026-11-05",
+        end_date="2026-11-08",
+    )
+
+    trip1_id = database.add_trip(trip1)
+    trip2_id = database.add_trip(trip2)
+
+    trips = database.get_trips()
+
+    assert len(trips) == 2
+    assert trips[0] == (trip2_id, trip2, 0, False)
+    assert trips[1] == (trip1_id, trip1, 0, False)
+
+
+def test_get_trips_with_expenses(test_database):
+    trip = Trip(
+        location="Berlin",
+        start_date="2026-09-18",
+        end_date="2026-09-20",
+    )
+
+    trip_id = database.add_trip(trip)
+
+    database.add_trip_expense(trip_id, TripExpense("Volo", 120.0))
+    database.add_trip_expense(trip_id, TripExpense("Hotel", 250.0))
+
+    trips = database.get_trips()
+
+    assert len(trips) == 1
+    assert trips[0] == (trip_id, trip, 370.0, True)
