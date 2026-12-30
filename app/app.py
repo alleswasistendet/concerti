@@ -19,10 +19,12 @@ from PySide6.QtWidgets import (
 from database.database import (
     add_concert,
     add_future_concert,
+    add_trip,
     get_overdue_future_concerts,
     initialize_database,
     update_concert,
     update_future_concert,
+    update_trip,
 )
 
 from .AlertDialog import AlertDialog
@@ -33,6 +35,7 @@ from .FutureEventsPage import FutureEventsPage
 from .MultiSelectComboBox import MultiSelectComboBox
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
+from .TripDialog import TripDialog
 from .TripsPage import TripsPage
 
 
@@ -90,7 +93,7 @@ class ConcertiApp(QMainWindow):
         self.future_events_page.edit_requested.connect(self.open_edit_concert_dialog)
 
         self.trips_page = TripsPage()
-        self.trips_page.edit_requested.connect(self.open_edit_trip_dialog)
+        self.trips_page.edit_requested.connect(self.open_trip_dialog)
 
         self.settings_page = SettingsPage(self.theme_mode)
         self.settings_page.theme_changed.connect(self.change_theme)
@@ -244,6 +247,7 @@ class ConcertiApp(QMainWindow):
                     update_future_concert(concert_id, updated_concert)
                 else:
                     update_concert(concert_id, updated_concert)
+
                 self.concert_changed.emit()
 
             except sqlite3.Error as error:
@@ -254,8 +258,29 @@ class ConcertiApp(QMainWindow):
                 )
                 dialog.exec()
 
-    def open_edit_trip_dialog(self, trip_id, trip):
-        return
+    def open_trip_dialog(self, trip_id, trip):
+        dialog = TripDialog(trip, self)
+
+        if not dialog.exec():
+            return
+
+        updated_trip = dialog.get_trip()
+
+        try:
+            if trip_id == 0:
+                add_trip(updated_trip)
+            else:
+                update_trip(trip_id, updated_trip)
+
+            self.concert_changed.emit()
+
+        except sqlite3.Error as error:
+            dialog = AlertDialog(
+                title="Errore",
+                message=f"Impossibile salvare la trasferta:\n{error}",
+                parent=self,
+            )
+            dialog.exec()
 
     def refresh_concerts(self):
         self.dashboard_page.refresh_data()

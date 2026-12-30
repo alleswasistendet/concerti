@@ -63,6 +63,11 @@ def initialize_database(database_path: Path = DATABASE_PATH) -> None:
         connection.close()
 
 
+############################
+### Concert DB functions ###
+############################
+
+
 def add_concert(concert: Concert) -> int:
     """Insert a concert into the database and return its ID."""
 
@@ -271,6 +276,11 @@ def delete_concert(concert_id: int) -> bool:
         return cursor.rowcount > 0
 
 
+####################################
+### Future concerts DB functions ###
+####################################
+
+
 def add_future_concert(concert: Concert) -> int:
     """Insert a future concert and return its ID."""
 
@@ -404,7 +414,7 @@ def move_future_concerts(concert_ids: list[int]) -> int:
 
 
 ###########################
-#### Trip DB functions ####
+#### Trips DB functions ####
 ###########################
 
 
@@ -457,6 +467,19 @@ def get_trips() -> list[tuple[int, Trip, float, bool]]:
             )
             for row in cursor.fetchall()
         ]
+
+
+def get_trip_locations() -> list[str]:
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            SELECT DISTINCT location
+            FROM trips
+            WHERE location IS NOT NULL AND TRIM(location) != ''
+            ORDER BY location COLLATE NOCASE
+            """
+        )
+        return [row[0] for row in cursor.fetchall()]
 
 
 def update_trip(trip_id: int, trip: Trip) -> bool:

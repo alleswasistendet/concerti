@@ -87,14 +87,20 @@ class TripsPage(QWidget):
             self._columns_initialized = True
 
     def adjust_column_width(self):
-        for column in range(3):
-            self.table.resizeColumnToContents(column)
+        widths = [self.table.sizeHintForColumn(column) for column in range(4)]
 
-        remaining_width = self.table.viewport().width() - sum(
-            self.table.columnWidth(column) for column in range(3)
-        )
+        widths[0] *= 2
+        widths[3] *= 3
 
-        self.table.setColumnWidth(3, max(50, remaining_width))
+        total_width = sum(widths)
+        available_width = self.table.viewport().width()
+
+        if total_width > available_width:
+            scale = available_width / total_width
+            widths = [int(width * scale) for width in widths]
+
+        for column, width in enumerate(widths):
+            self.table.setColumnWidth(column, width)
 
     def update_buttons(self):
         selected_rows = self.table.selectionModel().selectedRows()
