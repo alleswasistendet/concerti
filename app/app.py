@@ -33,6 +33,7 @@ from .FutureEventsPage import FutureEventsPage
 from .MultiSelectComboBox import MultiSelectComboBox
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
+from .TripsPage import TripsPage
 
 
 class ConcertiApp(QMainWindow):
@@ -88,6 +89,9 @@ class ConcertiApp(QMainWindow):
         self.future_events_page = FutureEventsPage()
         self.future_events_page.edit_requested.connect(self.open_edit_concert_dialog)
 
+        self.trips_page = TripsPage()
+        self.trips_page.edit_requested.connect(self.open_edit_trip_dialog)
+
         self.settings_page = SettingsPage(self.theme_mode)
         self.settings_page.theme_changed.connect(self.change_theme)
         self.settings_page.concerts_changed.connect(self.refresh_concerts)
@@ -96,6 +100,7 @@ class ConcertiApp(QMainWindow):
             ("Dashboard\n(Ctrl+1)", self.dashboard_page, "layout-dashboard"),
             ("Archivio\n(Ctrl+2)", self.archive_page, "archive"),
             ("Eventi futuri\n(Ctrl+3)", self.future_events_page, "future-events"),
+            ("Trasferte\n(Ctrl+4)", self.trips_page, "trips"),
         ]
 
         self.icon_path = Path(__file__).resolve().parent / "icons"
@@ -158,7 +163,7 @@ class ConcertiApp(QMainWindow):
 
         self.sidebar_icon_buttons[settings_button] = "settings"
 
-        self.navigation.addButton(settings_button, 3)
+        self.navigation.addButton(settings_button, 4)
         sidebar_layout.addWidget(
             settings_button, alignment=Qt.AlignmentFlag.AlignCenter
         )
@@ -199,7 +204,7 @@ class ConcertiApp(QMainWindow):
         self.pages.setCurrentIndex(index)
         self.navigation.button(index).setChecked(True)
 
-        self.new_concert_button.setEnabled(index != 3)
+        self.new_concert_button.setEnabled(index not in (3, 4))
 
         if index == 1:
             self.focus_archive_table(select_first=True)
@@ -249,10 +254,14 @@ class ConcertiApp(QMainWindow):
                 )
                 dialog.exec()
 
+    def open_edit_trip_dialog(self, trip_id, trip):
+        return
+
     def refresh_concerts(self):
         self.dashboard_page.refresh_data()
         self.archive_page.reload_concerts()
         self.future_events_page.reload_concerts()
+        self.trips_page.reload_trips()
         self.update_future_events_badge()
 
     def update_sidebar_icons(self, dark: bool):
@@ -316,7 +325,8 @@ class ConcertiApp(QMainWindow):
             "Ctrl+1": lambda: self.change_page(0),
             "Ctrl+2": lambda: self.change_page(1),
             "Ctrl+3": lambda: self.change_page(2),
-            "Ctrl+,": lambda: self.change_page(3),
+            "Ctrl+4": lambda: self.change_page(3),
+            "Ctrl+,": lambda: self.change_page(4),
             "Ctrl+N": self.open_new_concert_dialog,
             "Ctrl+F": self.focus_filters,
             "Ctrl+R": self.reset_current_filters,
@@ -350,6 +360,18 @@ class ConcertiApp(QMainWindow):
         )
         self.future_events_space_shortcut.activated.connect(
             self.edit_selected_concert_in_future_events_page
+        )
+
+        # Space: edit selected trip in Trips
+        self.trips_space_shortcut = QShortcut(
+            QKeySequence(Qt.Key.Key_Space),
+            self.trips_page.table,
+        )
+        self.trips_space_shortcut.setContext(
+            Qt.ShortcutContext.WidgetWithChildrenShortcut
+        )
+        self.trips_space_shortcut.activated.connect(
+            self.edit_selected_trip_in_trips_page
         )
 
     def focus_filters(self):
@@ -422,6 +444,14 @@ class ConcertiApp(QMainWindow):
             return
 
         self.future_events_page.edit_concert(index)
+
+    def edit_selected_trip_in_trips_page(self):
+        index = self.trips_page.table.currentIndex()
+
+        if not index.isValid():
+            return
+
+        self.trips_page.edit_trip(index)
 
     def closeEvent(self, event):
         self.settings.setValue("window/geometry", self.saveGeometry())
