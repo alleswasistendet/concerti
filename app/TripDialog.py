@@ -1,6 +1,7 @@
 import sqlite3
 
 from PySide6.QtCore import QDate, Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
@@ -46,6 +47,8 @@ class TripDialog(QDialog):
 
         # Trip details
         form_layout = QGridLayout()
+        form_layout.setHorizontalSpacing(8)
+        form_layout.setVerticalSpacing(4)
 
         self.location_edit = QComboBox()
         self.location_edit.setEditable(True)
@@ -111,12 +114,29 @@ class TripDialog(QDialog):
 
         self.table.doubleClicked.connect(self.edit_selected_expense)
 
+        self.table.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+        # Shortcut in the table
+        self.edit_shortcut = QShortcut(
+            QKeySequence(Qt.Key.Key_Space),
+            self.table,
+        )
+        self.edit_shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.edit_shortcut.activated.connect(self.edit_selected_expense)
+
+        self.add_shortcut = QShortcut(
+            QKeySequence("Ctrl+N"),
+            self,
+        )
+        self.add_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.add_shortcut.activated.connect(self.add_expense)
+
         layout.addWidget(self.table)
 
-        # Expense buttons
+        # Expense buttons and total expense
         expense_buttons = QHBoxLayout()
 
-        self.add_expense_button = QPushButton("Aggiungi spesa")
+        self.add_expense_button = QPushButton("Aggiungi")
         self.add_expense_button.clicked.connect(self.add_expense)
 
         self.edit_expense_button = QPushButton("Modifica")
@@ -129,17 +149,16 @@ class TripDialog(QDialog):
 
         self.table.itemSelectionChanged.connect(self.update_expense_buttons)
 
-        expense_buttons.addWidget(self.add_expense_button)
-        expense_buttons.addStretch()
-        expense_buttons.addWidget(self.edit_expense_button)
-        expense_buttons.addWidget(self.delete_expense_button)
-
-        layout.addLayout(expense_buttons)
-
-        # Total
         self.total_label = QLabel()
         self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-        layout.addWidget(self.total_label)
+
+        expense_buttons.addWidget(self.add_expense_button)
+        expense_buttons.addWidget(self.edit_expense_button)
+        expense_buttons.addWidget(self.delete_expense_button)
+        expense_buttons.addStretch()
+        expense_buttons.addWidget(self.total_label)
+
+        layout.addLayout(expense_buttons)
 
         # Dialog buttons
         button_layout = QHBoxLayout()
@@ -178,7 +197,7 @@ class TripDialog(QDialog):
 
             total += expense.price
 
-        self.total_label.setText(f"Totale spese: {total:,.2f} €")
+        self.total_label.setText(f"Totale: {total:,.2f} €")
 
     def update_expense_buttons(self):
         has_selection = bool(self.table.selectionModel().selectedRows())
