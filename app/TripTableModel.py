@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from PySide6.QtCore import QAbstractTableModel, Qt
+from PySide6.QtCore import QAbstractTableModel, QDate, Qt
 
 
 class TripTableModel(QAbstractTableModel):
@@ -39,8 +39,8 @@ class TripTableModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.DisplayRole:
             values = [
                 trip.location,
-                trip.start_date,
-                trip.end_date,
+                QDate.fromString(trip.start_date, "yyyy-MM-dd").toString("dd/MM/yyyy"),
+                QDate.fromString(trip.end_date, "yyyy-MM-dd").toString("dd/MM/yyyy"),
                 f"{total:,.2f} €" if complete else f"{total:,.2f} € (non completo)",
             ]
             return values[index.column()]

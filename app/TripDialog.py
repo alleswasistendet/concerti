@@ -36,7 +36,7 @@ class TripDialog(QDialog):
         self.expenses = []
 
         self.setWindowTitle(
-            f"Trasferta - {trip.location}" if trip else "Nuova trasferta"
+            f"Trasferta:  {trip.location}" if trip else "Nuova trasferta"
         )
         self.resize(650, 500)
 
@@ -66,10 +66,8 @@ class TripDialog(QDialog):
         self.end_date_edit.setCalendarPopup(True)
         self.end_date_edit.setDisplayFormat("dd/MM/yyyy")
 
-        self.location_edit.setCurrentText(trip.location)
-
-        self.start_date_edit.setDate(QDate.fromString(trip.start_date, "yyyy-MM-dd"))
-        self.end_date_edit.setDate(QDate.fromString(trip.end_date, "yyyy-MM-dd"))
+        self.start_date_edit.setDate(QDate.currentDate())
+        self.end_date_edit.setDate(QDate.currentDate())
 
         self.start_date_edit.dateChanged.connect(self.end_date_edit.setMinimumDate)
         self.end_date_edit.setMinimumDate(self.start_date_edit.date())

@@ -99,9 +99,11 @@ class TripExpenseDialog(QDialog):
         self.price_edit.setText(f"{expense.price:,.2f}")
 
     def get_expense(self):
+        price_text = self.price_edit.text().strip().replace(",", "")
+
         return TripExpense(
             category=self.category_edit.text().strip(),
-            price=float(self.price_edit.text()),
+            price=float(price_text) if price_text else 0.0,
         )
 
     def validate_and_save(self):

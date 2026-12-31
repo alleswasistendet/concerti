@@ -322,6 +322,14 @@ class ConcertiApp(QMainWindow):
             minimum_height,
         )
 
+    def handle_new_shortcut(self):
+        current_page = self.pages.currentIndex()
+
+        if current_page in (0, 1, 2):
+            self.open_new_concert_dialog()
+        elif current_page == 3:
+            self.open_trip_dialog(0, None)
+
     def setup_shortcut(self):
         self.shortcuts = []
 
@@ -332,7 +340,7 @@ class ConcertiApp(QMainWindow):
             "Ctrl+3": lambda: self.change_page(2),
             "Ctrl+4": lambda: self.change_page(3),
             "Ctrl+,": lambda: self.change_page(4),
-            "Ctrl+N": self.open_new_concert_dialog,
+            "Ctrl+N": self.handle_new_shortcut,
             "Ctrl+F": self.focus_filters,
             "Ctrl+R": self.reset_current_filters,
         }

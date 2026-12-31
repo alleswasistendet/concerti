@@ -54,6 +54,7 @@ class TripsPage(QWidget):
         actions_layout = QHBoxLayout()
 
         self.add_button = QPushButton("Aggiungi")
+        self.add_button.setToolTip("Ctrl+N")
         self.add_button.clicked.connect(self.add_trip)
 
         self.edit_button = QPushButton("Modifica")
@@ -87,7 +88,7 @@ class TripsPage(QWidget):
             self._columns_initialized = True
 
     def adjust_column_width(self):
-        widths = [self.table.sizeHintForColumn(column) for column in range(4)]
+        widths = [self.table.sizeHintForColumn(column) * 1.25 for column in range(4)]
 
         widths[0] *= 2
         widths[3] *= 3
