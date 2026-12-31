@@ -478,10 +478,13 @@ def main():
 
     initialize_database()
 
-    app = QApplication(sys.argv)
+    from PySide6.QtCore import QCoreApplication
+    from PySide6.QtGui import QGuiApplication
 
-    app.setApplicationName("Concerti")
-    app.setDesktopFileName("concerti")
+    QCoreApplication.setApplicationName("Concerti")
+    QGuiApplication.setDesktopFileName("concerti")
+
+    app = QApplication(sys.argv)
 
     settings = QSettings("PythonConcerti", "Concerti")
     theme_mode = settings.value("appearance/theme", "system", type=str)
