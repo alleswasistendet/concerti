@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 from database.database import (
     add_concert,
     add_future_concert,
-    add_trip,
     get_overdue_future_concerts,
     initialize_database,
     update_concert,
@@ -35,7 +34,6 @@ from .MultiSelectComboBox import MultiSelectComboBox
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
 from .TripDialog import TripDialog
-from .TripExpensesDialog import TripExpensesDialog
 from .TripsPage import TripsPage
 
 
@@ -259,29 +257,9 @@ class ConcertiApp(QMainWindow):
                 dialog.exec()
 
     def open_trip_dialog(self, trip_id, trip):
-        if trip_id == 0:
-            dialog = TripDialog(parent=self)
+        dialog = TripDialog(trip_id, trip, self)
 
-            if not dialog.exec():
-                return
-
-            try:
-                add_trip(dialog.get_trip())
-                self.concert_changed.emit()
-
-            except sqlite3.Error as error:
-                dialog = AlertDialog(
-                    title="Errore",
-                    message=f"Impossibile salvare la trasferta:\n{error}",
-                    parent=self,
-                )
-                dialog.exec()
-
-        else:
-            dialog = TripExpensesDialog(trip_id, trip, self)
-            dialog.exec()
-
-            # Expenses are saved even if the dialog returns reject: the table needs to be updated anyway
+        if dialog.exec():
             self.concert_changed.emit()
 
     def refresh_concerts(self):

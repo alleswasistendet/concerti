@@ -1,41 +1,52 @@
+import sqlite3
+
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QCompleter,
     QDateEdit,
     QDialog,
-    QFormLayout,
+    QGridLayout,
     QHBoxLayout,
+    QHeaderView,
+    QLabel,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
 )
 
-from database.database import get_trip_locations
+from database.database import (
+    get_trip_expenses,
+    get_trip_locations,
+)
+from database.database import save_trip as save_trip_to_database
 from database.Trip import Trip
 
 from .AlertDialog import AlertDialog
+from .ConfirmDialog import ConfirmDialog
+from .TripExpenseDialog import TripExpenseDialog
 
 
 class TripDialog(QDialog):
-    def __init__(self, trip=None, parent=None):
+    def __init__(self, trip_id, trip, parent=None):
         super().__init__(parent)
 
-        self.trip = trip
+        self.trip_id = trip_id
+        self.expenses = []
 
-        self.setWindowTitle("Modifica trasferta" if trip else "Nuova trasferta")
-        self.resize(500, 250)
+        self.setWindowTitle(
+            f"Trasferta - {trip.location}" if trip else "Nuova trasferta"
+        )
+        self.resize(650, 500)
 
-        # Main layout
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(16)
-        layout.addStretch()
 
-        # Form
-        form = QFormLayout()
-        form.setSpacing(12)
+        # Trip details
+        form_layout = QGridLayout()
 
-        # Location
         self.location_edit = QComboBox()
         self.location_edit.setEditable(True)
         self.location_edit.addItems(get_trip_locations())
@@ -47,28 +58,90 @@ class TripDialog(QDialog):
         completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
 
-        # Start date
         self.start_date_edit = QDateEdit()
         self.start_date_edit.setCalendarPopup(True)
         self.start_date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.start_date_edit.setDate(QDate.currentDate())
 
-        # End date
         self.end_date_edit = QDateEdit()
         self.end_date_edit.setCalendarPopup(True)
         self.end_date_edit.setDisplayFormat("dd/MM/yyyy")
-        self.end_date_edit.setDate(QDate.currentDate())
 
-        # Keep end date consistent with start date
-        self.start_date_edit.dateChanged.connect(self.update_end_date_minimum)
+        self.location_edit.setCurrentText(trip.location)
 
-        form.addRow("Luogo *", self.location_edit)
-        form.addRow("Data inizio *", self.start_date_edit)
-        form.addRow("Data fine *", self.end_date_edit)
+        self.start_date_edit.setDate(QDate.fromString(trip.start_date, "yyyy-MM-dd"))
+        self.end_date_edit.setDate(QDate.fromString(trip.end_date, "yyyy-MM-dd"))
 
-        layout.addLayout(form)
+        self.start_date_edit.dateChanged.connect(self.end_date_edit.setMinimumDate)
+        self.end_date_edit.setMinimumDate(self.start_date_edit.date())
 
-        layout.addStretch()
+        form_layout.addWidget(QLabel("Luogo"), 0, 0)
+        form_layout.addWidget(QLabel("Data inizio"), 0, 1)
+        form_layout.addWidget(QLabel("Data fine"), 0, 2)
+
+        form_layout.addWidget(self.location_edit, 1, 0)
+        form_layout.addWidget(self.start_date_edit, 1, 1)
+        form_layout.addWidget(self.end_date_edit, 1, 2)
+
+        form_layout.setColumnStretch(0, 3)  # Luogo
+        form_layout.setColumnStretch(1, 1)  # Data inizio
+        form_layout.setColumnStretch(2, 1)  # Data fine
+
+        layout.addLayout(form_layout)
+
+        # Load existing trip
+        if trip is not None:
+            self.location_edit.setCurrentText(trip.location)
+
+            self.start_date_edit.setDate(
+                QDate.fromString(trip.start_date, "yyyy-MM-dd")
+            )
+            self.end_date_edit.setDate(QDate.fromString(trip.end_date, "yyyy-MM-dd"))
+
+            self.expenses = [expense for _, expense in get_trip_expenses(self.trip_id)]
+
+        self.end_date_edit.setMinimumDate(self.start_date_edit.date())
+
+        # Expenses table
+        self.table = QTableWidget(0, 2)
+        self.table.setHorizontalHeaderLabels(["Tipologia", "Prezzo"])
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+
+        self.table.doubleClicked.connect(self.edit_selected_expense)
+
+        layout.addWidget(self.table)
+
+        # Expense buttons
+        expense_buttons = QHBoxLayout()
+
+        self.add_expense_button = QPushButton("Aggiungi spesa")
+        self.add_expense_button.clicked.connect(self.add_expense)
+
+        self.edit_expense_button = QPushButton("Modifica")
+        self.edit_expense_button.clicked.connect(self.edit_selected_expense)
+        self.edit_expense_button.setEnabled(False)
+
+        self.delete_expense_button = QPushButton("Elimina")
+        self.delete_expense_button.clicked.connect(self.delete_selected_expense)
+        self.delete_expense_button.setEnabled(False)
+
+        self.table.itemSelectionChanged.connect(self.update_expense_buttons)
+
+        expense_buttons.addWidget(self.add_expense_button)
+        expense_buttons.addStretch()
+        expense_buttons.addWidget(self.edit_expense_button)
+        expense_buttons.addWidget(self.delete_expense_button)
+
+        layout.addLayout(expense_buttons)
+
+        # Total
+        self.total_label = QLabel()
+        self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(self.total_label)
 
         # Dialog buttons
         button_layout = QHBoxLayout()
@@ -76,7 +149,7 @@ class TripDialog(QDialog):
         save_button = QPushButton("Salva")
         save_button.setObjectName("confirm_button")
         save_button.setDefault(True)
-        save_button.clicked.connect(self.validate_and_save)
+        save_button.clicked.connect(self.save_trip)
 
         cancel_button = QPushButton("Annulla")
         cancel_button.clicked.connect(self.reject)
@@ -87,30 +160,81 @@ class TripDialog(QDialog):
 
         layout.addLayout(button_layout)
 
-        if trip is not None:
-            self.load_trip(trip)
+        self.reload_expenses()
 
-    def load_trip(self, trip):
-        location = trip.location
-        if self.location_edit.findText(location) == -1:
-            self.location_edit.addItem(location)
+    def reload_expenses(self):
+        self.table.setRowCount(len(self.expenses))
 
-        self.location_edit.setCurrentText(location)
-        self.start_date_edit.setDate(QDate.fromString(trip.start_date, "yyy-MM-dd"))
-        self.end_date_edit.setDate(QDate.fromString(trip.end_date, "yyyy-MM-dd"))
+        total = 0.0
 
-    def update_end_date_minimum(self, date):
-        self.end_date_edit.setMinimumDate(date)
+        for row, expense in enumerate(self.expenses):
+            category_item = QTableWidgetItem(expense.category)
 
-    def get_trip(self):
-        return Trip(
-            location=self.location_edit.currentText().strip(),
-            start_date=self.start_date_edit.date().toString("yyyy-MM-dd"),
-            end_date=self.end_date_edit.date().toString("yyyy-MM-dd"),
+            price_item = QTableWidgetItem(f"{expense.price:,.2f} €")
+            price_item.setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+
+            self.table.setItem(row, 0, category_item)
+            self.table.setItem(row, 1, price_item)
+
+            total += expense.price
+
+        self.total_label.setText(f"Totale spese: {total:,.2f} €")
+
+    def update_expense_buttons(self):
+        has_selection = bool(self.table.selectionModel().selectedRows())
+        self.edit_expense_button.setEnabled(has_selection)
+        self.delete_expense_button.setEnabled(has_selection)
+
+    def add_expense(self):
+        dialog = TripExpenseDialog(parent=self)
+
+        if not dialog.exec():
+            return
+
+        self.expenses.append(dialog.get_expense())
+        self.reload_expenses()
+
+    def edit_selected_expense(self):
+        selected_rows = self.table.selectionModel().selectedRows()
+
+        if not selected_rows:
+            return
+
+        row = selected_rows[0].row()
+        expense = self.expenses[row]
+
+        dialog = TripExpenseDialog(expense, self)
+
+        if not dialog.exec():
+            return
+
+        self.expenses[row] = dialog.get_expense()
+        self.reload_expenses()
+
+    def delete_selected_expense(self):
+        selected_rows = self.table.selectionModel().selectedRows()
+
+        if not selected_rows:
+            return
+
+        row = selected_rows[0].row()
+
+        dialog = ConfirmDialog(
+            "Elimina spesa", "Eliminare la spesa selezionata?", "Sì", "No", self
         )
 
-    def validate_and_save(self):
-        if not self.location_edit.currentText().strip():
+        if not dialog.exec():
+            return
+
+        self.expenses.pop(row)
+        self.reload_expenses()
+
+    def save_trip(self):
+        location = self.location_edit.currentText().strip()
+
+        if not location:
             dialog = AlertDialog(
                 title="Campo obbligatorio",
                 message="Inserisci il luogo della trasferta.",
@@ -129,4 +253,24 @@ class TripDialog(QDialog):
             dialog.exec()
             return
 
-        self.accept()
+        current_trip = Trip(
+            location=location,
+            start_date=self.start_date_edit.date().toString("yyyy-MM-dd"),
+            end_date=self.end_date_edit.date().toString("yyyy-MM-dd"),
+        )
+
+        try:
+            self.trip_id = save_trip_to_database(
+                self.trip_id,
+                current_trip,
+                self.expenses,
+            )
+            self.accept()
+
+        except sqlite3.Error as error:
+            dialog = AlertDialog(
+                title="Errore",
+                message=f"Impossibile salvare la trasferta:\n{error}",
+                parent=self,
+            )
+            dialog.exec()

@@ -275,7 +275,7 @@ def test_move_empty_future_concerts(test_database):
     assert database.get_future_concerts() == []
 
 
-def test_add_and_get_trips(test_database):
+def test_save_and_get_trips(test_database):
     trip1 = Trip(
         location="Berlin",
         start_date="2026-09-18",
@@ -287,8 +287,8 @@ def test_add_and_get_trips(test_database):
         end_date="2026-11-08",
     )
 
-    trip1_id = database.add_trip(trip1)
-    trip2_id = database.add_trip(trip2)
+    trip1_id = database.save_trip(None, trip1, [])
+    trip2_id = database.save_trip(None, trip2, [])
 
     trips = database.get_trips()
 
@@ -297,19 +297,109 @@ def test_add_and_get_trips(test_database):
     assert trips[1] == (trip1_id, trip1, 0, False)
 
 
-def test_get_trips_with_expenses(test_database):
+def test_save_trip_with_expenses(test_database):
+    trip = Trip(
+        location="Berlin",
+        start_date="2026-09-18",
+        end_date="2026-09-20",
+    )
+    expenses = [
+        TripExpense("Volo", 120.0),
+        TripExpense("Hotel", 250.0),
+    ]
+
+    trip_id = database.save_trip(None, trip, expenses)
+
+    trips = database.get_trips()
+
+    assert len(trips) == 1
+    assert trips[0] == (trip_id, trip, 370.0, True)
+
+
+def test_update_trip_and_expenses(test_database):
+    trip = Trip(
+        location="Berlin",
+        start_date="2026-09-18",
+        end_date="2026-09-20",
+    )
+    expenses = [
+        TripExpense("Volo", 120.0),
+        TripExpense("Hotel", 250.0),
+    ]
+
+    trip_id = database.save_trip(None, trip, expenses)
+
+    updated_trip = Trip(
+        location="Paris",
+        start_date="2026-10-10",
+        end_date="2026-10-13",
+    )
+    updated_expenses = [
+        TripExpense("Treno", 80.0),
+        TripExpense("Hotel", 300.0),
+    ]
+
+    database.save_trip(trip_id, updated_trip, updated_expenses)
+
+    trips = database.get_trips()
+    saved_expenses = database.get_trip_expenses(trip_id)
+
+    assert trips == [(trip_id, updated_trip, 380.0, True)]
+    assert [expense for _, expense in saved_expenses] == updated_expenses
+
+
+def test_save_trip_without_expenses(test_database):
     trip = Trip(
         location="Berlin",
         start_date="2026-09-18",
         end_date="2026-09-20",
     )
 
-    trip_id = database.add_trip(trip)
-
-    database.add_trip_expense(trip_id, TripExpense("Volo", 120.0))
-    database.add_trip_expense(trip_id, TripExpense("Hotel", 250.0))
+    trip_id = database.save_trip(None, trip, [])
 
     trips = database.get_trips()
 
-    assert len(trips) == 1
-    assert trips[0] == (trip_id, trip, 370.0, True)
+    assert trips == [(trip_id, trip, 0, False)]
+    assert database.get_trip_expenses(trip_id) == []
+
+
+def test_save_trip_rollback_on_expense_error(test_database):
+    trip = Trip(
+        location="Berlin",
+        start_date="2026-09-18",
+        end_date="2026-09-20",
+    )
+    expenses = [TripExpense("Volo", 120.0)]
+
+    trip_id = database.save_trip(None, trip, expenses)
+
+    updated_trip = Trip(
+        location="Paris",
+        start_date="2026-10-10",
+        end_date="2026-10-13",
+    )
+    invalid_expenses = [TripExpense(None, 100.0)]
+
+    with pytest.raises(sqlite3.IntegrityError):
+        database.save_trip(trip_id, updated_trip, invalid_expenses)
+
+    trips = database.get_trips()
+    saved_expenses = database.get_trip_expenses(trip_id)
+
+    assert trips == [(trip_id, trip, 120.0, True)]
+    assert [expense for _, expense in saved_expenses] == expenses
+
+
+def test_delete_trip_with_expenses(test_database):
+    trip = Trip(
+        location="Berlin",
+        start_date="2026-09-18",
+        end_date="2026-09-20",
+    )
+    expenses = [TripExpense("Volo", 120.0)]
+
+    trip_id = database.save_trip(None, trip, expenses)
+
+    assert database.delete_trip(trip_id) is True
+    assert database.get_trips() == []
+    assert database.get_trip_expenses(trip_id) == []

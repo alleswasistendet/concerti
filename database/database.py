@@ -418,19 +418,44 @@ def move_future_concerts(concert_ids: list[int]) -> int:
 ###########################
 
 
-def add_trip(trip: Trip) -> int:
-    """Insert a trip and return its ID."""
+def save_trip(trip_id: int | None, trip: Trip, expenses: list[TripExpense]) -> int:
+    """Save a trip and its expenses atomically."""
 
     with closing(get_connection()) as connection, connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO trips (location, start_date, end_date)
-            VALUES (?, ?, ?)
-            """,
-            (trip.location, trip.start_date, trip.end_date),
+        if trip_id is None or trip_id == 0:
+            cursor = connection.execute(
+                """
+                INSERT INTO trips (location, start_date, end_date)
+                VALUES (?, ?, ?)
+                """,
+                (trip.location, trip.start_date, trip.end_date),
+            )
+            trip_id = cursor.lastrowid
+
+        else:
+            connection.execute(
+                """
+                UPDATE trips
+                SET location = ?, start_date = ?, end_date = ?
+                WHERE id = ?
+                """,
+                (trip.location, trip.start_date, trip.end_date, trip_id),
+            )
+
+        connection.execute(
+            "DELETE FROM trip_expenses WHERE trip_id = ?",
+            (trip_id,),
         )
 
-        return cursor.lastrowid
+        connection.executemany(
+            """
+            INSERT INTO trip_expenses (trip_id, category, price)
+            VALUES (?, ?, ?)
+            """,
+            [(trip_id, expense.category, expense.price) for expense in expenses],
+        )
+
+        return trip_id
 
 
 def get_trips() -> list[tuple[int, Trip, float, bool]]:
@@ -482,25 +507,6 @@ def get_trip_locations() -> list[str]:
         return [row[0] for row in cursor.fetchall()]
 
 
-def update_trip(trip_id: int, trip: Trip) -> bool:
-    """Update a trip and return whether it existed."""
-
-    with closing(get_connection()) as connection, connection:
-        cursor = connection.execute(
-            """
-            UPDATE trips
-            SET
-                location = ?,
-                start_date = ?,
-                end_date = ?
-            WHERE id = ?
-            """,
-            (trip.location, trip.start_date, trip.end_date, trip_id),
-        )
-
-        return cursor.rowcount > 0
-
-
 def delete_trip(trip_id: int) -> bool:
     """Delete a trip and its associated expenses."""
 
@@ -511,21 +517,6 @@ def delete_trip(trip_id: int) -> bool:
         )
 
         return cursor.rowcount > 0
-
-
-def add_trip_expense(trip_id: int, expense: TripExpense) -> int:
-    """Insert an expense for a trip and return its ID."""
-
-    with closing(get_connection()) as connection, connection:
-        cursor = connection.execute(
-            """
-            INSERT INTO trip_expenses (trip_id, category, price)
-            VALUES (?, ?, ?)
-            """,
-            (trip_id, expense.category, expense.price),
-        )
-
-        return cursor.lastrowid
 
 
 def get_trip_expenses(trip_id: int) -> list[tuple[int, TripExpense]]:
@@ -546,31 +537,3 @@ def get_trip_expenses(trip_id: int) -> list[tuple[int, TripExpense]]:
             (row[0], TripExpense(category=row[1], price=row[2]))
             for row in cursor.fetchall()
         ]
-
-
-def update_trip_expense(expense_id: int, expense: TripExpense) -> bool:
-    """Update an expense and return whether it existed."""
-
-    with closing(get_connection()) as connection, connection:
-        cursor = connection.execute(
-            """
-            UPDATE trip_expenses
-            SET category = ?, price = ?
-            WHERE id = ?
-            """,
-            (expense.category, expense.price, expense_id),
-        )
-
-        return cursor.rowcount > 0
-
-
-def delete_trip_expense(expense_id: int) -> bool:
-    """Delete an expense and return whether it existed."""
-
-    with closing(get_connection()) as connection, connection:
-        cursor = connection.execute(
-            "DELETE FROM trip_expenses WHERE id = ?",
-            (expense_id,),
-        )
-
-        return cursor.rowcount > 0
