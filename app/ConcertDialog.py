@@ -164,7 +164,7 @@ class ConcertDialog(QDialog):
         self.institution_edit.setCurrentText(institution)
 
         self.title_edit.setText(concert.title)
-        self.price_edit.setText(str(concert.price or 0.0))
+        self.price_edit.setText(f"{concert.price or 0.0:,.2f}")
 
         typology = concert.typology or ""
         if typology and self.typology_edit.findText(typology) == -1:
