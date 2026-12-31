@@ -548,7 +548,7 @@ def get_trip_expenses(trip_id: int) -> list[tuple[int, TripExpense]]:
         ]
 
 
-def update_trip_expenses(expense_id: int, expense: TripExpense) -> bool:
+def update_trip_expense(expense_id: int, expense: TripExpense) -> bool:
     """Update an expense and return whether it existed."""
 
     with closing(get_connection()) as connection, connection:

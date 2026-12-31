@@ -24,7 +24,6 @@ from database.database import (
     initialize_database,
     update_concert,
     update_future_concert,
-    update_trip,
 )
 
 from .AlertDialog import AlertDialog
@@ -36,6 +35,7 @@ from .MultiSelectComboBox import MultiSelectComboBox
 from .SettingsPage import SettingsPage
 from .theme import apply_theme, get_dark_mode
 from .TripDialog import TripDialog
+from .TripExpensesDialog import TripExpensesDialog
 from .TripsPage import TripsPage
 
 
@@ -259,28 +259,30 @@ class ConcertiApp(QMainWindow):
                 dialog.exec()
 
     def open_trip_dialog(self, trip_id, trip):
-        dialog = TripDialog(trip, self)
+        if trip_id == 0:
+            dialog = TripDialog(parent=self)
 
-        if not dialog.exec():
-            return
+            if not dialog.exec():
+                return
 
-        updated_trip = dialog.get_trip()
+            try:
+                add_trip(dialog.get_trip())
+                self.concert_changed.emit()
 
-        try:
-            if trip_id == 0:
-                add_trip(updated_trip)
-            else:
-                update_trip(trip_id, updated_trip)
+            except sqlite3.Error as error:
+                dialog = AlertDialog(
+                    title="Errore",
+                    message=f"Impossibile salvare la trasferta:\n{error}",
+                    parent=self,
+                )
+                dialog.exec()
 
-            self.concert_changed.emit()
-
-        except sqlite3.Error as error:
-            dialog = AlertDialog(
-                title="Errore",
-                message=f"Impossibile salvare la trasferta:\n{error}",
-                parent=self,
-            )
+        else:
+            dialog = TripExpensesDialog(trip_id, trip, self)
             dialog.exec()
+
+            # Expenses are saved even if the dialog returns reject: the table needs to be updated anyway
+            self.concert_changed.emit()
 
     def refresh_concerts(self):
         self.dashboard_page.refresh_data()

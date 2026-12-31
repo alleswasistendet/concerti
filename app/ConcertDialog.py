@@ -196,8 +196,14 @@ class ConcertDialog(QDialog):
     def format_price(self):
         text = self.price_edit.text().strip()
 
-        if text:
-            self.price_edit.setText(f"{float(text):.2f}")
+        if not text:
+            return
+
+        try:
+            price = float(text)
+            self.price_edit.setText(f"{price:,.2f}")
+        except ValueError:
+            return
 
     def validate_and_save(self):
         if not self.title_edit.text().strip():
