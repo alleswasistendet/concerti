@@ -191,6 +191,12 @@ def get_stylesheet(dark: bool) -> str:
             font-weight: 600;
         }}
 
+        /* Statistics card subtitle */
+        QLabel#statSubtitle {{
+            color: {colors["text"]};
+            font-size: 13px;
+        }}
+
         QFrame#chartCard {{
             background-color: {colors["alternate"]};
             border: 1px solid {colors["border"]};

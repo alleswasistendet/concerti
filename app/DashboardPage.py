@@ -1,11 +1,20 @@
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.ticker import FuncFormatter
-from PySide6.QtCore import QDate, QElapsedTimer, Qt, QTimer
+from PySide6.QtCore import (
+    QDate,
+    QElapsedTimer,
+    QPropertyAnimation,
+    QSettings,
+    Qt,
+    QTimer,
+)
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QFrame,
+    QGraphicsOpacityEffect,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -16,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from database.database import get_concerts
+from database.database import get_concerts, get_trips
 from database.statistics import (
     compute_institution_statistics,
     compute_monthly_statistics,
@@ -47,6 +56,7 @@ class DashboardPage(QWidget):
         # Retrieve data
         self.concert_records = get_concerts()
         self.all_concerts = [concert for _, concert in self.concert_records]
+        self.trip_records = get_trips()
 
         current_year = QDate.currentDate().year()
 
@@ -140,25 +150,46 @@ class DashboardPage(QWidget):
         statistics_heading = QLabel("Riepilogo")
         statistics_heading.setObjectName("sectionHeading")
 
-        statistics_layout = QHBoxLayout()
-        statistics_layout.setSpacing(12)
+        self.settings = QSettings()
 
-        event_card, self.event_count_value = self.create_stat_card("Concerti")
-        total_card, self.total_price_value = self.create_stat_card("Spesa totale")
-        average_card, self.average_price_value = self.create_stat_card("Spesa media")
+        self.include_trips_checkbox = QCheckBox("Includi trasferte")
+        self.include_trips_checkbox.setChecked(
+            self.settings.value("dashboard/include_trips", False, type=bool)
+        )
+        self.include_trips_checkbox.toggled.connect(self.toggle_trip_expenses)
 
-        statistics_layout.addWidget(event_card)
-        statistics_layout.addWidget(total_card)
-        statistics_layout.addWidget(average_card)
+        statistics_header_layout = QHBoxLayout()
+        statistics_header_layout.addWidget(statistics_heading)
+        statistics_header_layout.addStretch()
+        statistics_header_layout.addWidget(self.include_trips_checkbox)
+
+        self.statistics_layout = QHBoxLayout()
+        self.statistics_layout.setSpacing(12)
+
+        self._subtitle_animations = {}
+
+        event_card, self.event_count_value, _ = self.create_stat_card("Concerti")
+        total_card, self.total_price_value, self.trip_expenses_value = (
+            self.create_stat_card("Spesa totale")
+        )
+        average_card, self.average_price_value, _ = self.create_stat_card("Spesa media")
+
+        self.stat_cards = [event_card, total_card, average_card]
+
+        self.statistics_layout.addWidget(event_card)
+        self.statistics_layout.addWidget(total_card)
+        self.statistics_layout.addWidget(average_card)
 
         statistics_container_layout = QVBoxLayout()
         statistics_container_layout.setContentsMargins(0, 0, 0, 0)
         statistics_container_layout.setSpacing(10)
-        statistics_container_layout.addWidget(statistics_heading)
-        statistics_container_layout.addLayout(statistics_layout)
+        statistics_container_layout.addLayout(statistics_header_layout)
+        statistics_container_layout.addLayout(self.statistics_layout)
 
         self.statistics_container = QWidget()
         self.statistics_container.setLayout(statistics_container_layout)
+
+        self.update_stat_card_height(self.include_trips_checkbox.isChecked())
 
         ### Charts ###
         charts_layout = QHBoxLayout()
@@ -244,7 +275,6 @@ class DashboardPage(QWidget):
     def update_section_heihgts(self):
         sections = (
             self.filters_container,
-            self.statistics_container,
             self.charts_container,
         )
 
@@ -427,6 +457,8 @@ class DashboardPage(QWidget):
         # Reload all concerts
         self.concert_records = get_concerts()
         self.all_concerts = [concert for _, concert in self.concert_records]
+        # Reload all trips
+        self.trip_records = get_trips()
 
         # Refresh available filter options
         self.refresh_filter_options()
@@ -477,6 +509,11 @@ class DashboardPage(QWidget):
 
         self.refresh_filter_options(excluded_filter=excluded_filter)
 
+        # Enable trips only when no non-year filters are active
+        self.include_trips_checkbox.setEnabled(not self.has_active_filters())
+        if self.has_active_filters() and self.include_trips_checkbox.isChecked():
+            self.include_trips_checkbox.setChecked(False)
+
         # Update latest concerts table
         filtered_records = [
             (concert_id, concert)
@@ -495,6 +532,18 @@ class DashboardPage(QWidget):
         self.update_monthly_chart()
         self.update_institution_chart()
 
+    def has_active_filters(self):
+        return any(
+            combo.selected_values()
+            for combo in (
+                # self.year_filter is deliberately excluded
+                self.month_filter,
+                # self.city_filter is deliberately excluded
+                self.institution_filter,
+                self.typology_filter,
+            )
+        )
+
     def reset_filters(self):
         self.year_filter.set_selected_values([str(QDate.currentDate().year())])
         self.year_filter.clear_search()
@@ -509,8 +558,37 @@ class DashboardPage(QWidget):
     def update_statistics(self):
         statistics = compute_statistics(self.filtered_concerts)
 
+        today = QDate.currentDate().toString("yyyy-MM-dd")
+        selected_years = self.year_filter.selected_values()
+        selected_locations = self.city_filter.selected_values()
+
+        started_trips = [
+            (trip, total, complete)
+            for _, trip, total, complete in self.trip_records
+            if trip.start_date <= today
+            and (not selected_years or trip.start_date[:4] in selected_years)
+            and (not selected_locations or trip.location in selected_locations)
+        ]
+
+        trip_total = sum(total for _, total, _ in started_trips)
+
+        incomplete = any(not complete for _, _, complete in started_trips)
+
+        total_price = statistics["total_price"]
+
+        if self.include_trips_checkbox.isChecked():
+            trip_text = f"di cui trasferte: {trip_total:,.2f} €"
+            if incomplete:
+                trip_text += " (non completo)"
+
+            self.trip_expenses_value.setText(trip_text)
+            self.trip_expenses_value.show()
+            total_price += trip_total
+        else:
+            self.trip_expenses_value.hide()
+
         self.event_count_value.setText(str(statistics["event_count"]))
-        self.total_price_value.setText(f"{statistics['total_price']:,.2f} €")
+        self.total_price_value.setText(f"{total_price:,.2f} €")
 
         average_price = statistics["average_price"]
 
@@ -519,9 +597,19 @@ class DashboardPage(QWidget):
         else:
             self.average_price_value.setText(f"{average_price:,.2f} €")
 
+    def toggle_trip_expenses(self, checked):
+        self.settings.setValue("dashboard/include_trips", checked)
+        self.update_stat_card_height(checked)
+        self.update_statistics()
+
     def create_stat_card(self, title):
         card = QFrame()
         card.setObjectName("statCard")
+
+        card.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
 
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(16, 12, 16, 12)
@@ -529,14 +617,67 @@ class DashboardPage(QWidget):
 
         title_label = QLabel(title)
         title_label.setObjectName("statTitle")
+        title_label.setFixedHeight(18)
 
         value_label = QLabel("—")
         value_label.setObjectName("statValue")
+        value_label.setFixedHeight(34)
 
-        card_layout.addWidget(title_label)
-        card_layout.addWidget(value_label)
+        subtitle_label = QLabel()
+        subtitle_label.setObjectName("statSubtitle")
+        subtitle_label.setFixedHeight(18)
 
-        return card, value_label
+        opacity_effect = QGraphicsOpacityEffect(subtitle_label)
+        subtitle_label.setGraphicsEffect(opacity_effect)
+        opacity_effect.setOpacity(0)
+
+        card_layout.addWidget(title_label, 0, Qt.AlignmentFlag.AlignTop)
+        card_layout.addWidget(value_label, 0, Qt.AlignmentFlag.AlignTop)
+        card_layout.addWidget(subtitle_label, 0, Qt.AlignmentFlag.AlignTop)
+        card_layout.addStretch()
+
+        return card, value_label, subtitle_label
+
+    def update_stat_card_height(self, checked):
+        for card in self.stat_cards:
+            subtitle = card.findChild(QLabel, "statSubtitle")
+            opacity_effect = subtitle.graphicsEffect()
+
+            if hasattr(self, "_subtitle_animations"):
+                animation = self._subtitle_animations.get(subtitle)
+                if animation:
+                    animation.stop()
+                    animation.deleteLater()
+
+            subtitle.setVisible(checked)
+
+            animation = QPropertyAnimation(opacity_effect, b"opacity", self)
+            animation.setDuration(200)
+            animation.setStartValue(opacity_effect.opacity())
+            animation.setEndValue(1.0 if checked else 0.0)
+
+            self._subtitle_animations[subtitle] = animation
+
+            if checked:
+                animation.start()
+            else:
+                animation.finished.connect(
+                    lambda label=subtitle: label.setVisible(False)
+                )
+                animation.start()
+
+            card.layout().invalidate()
+            card.updateGeometry()
+
+        self.statistics_layout.invalidate()
+        self.statistics_layout.activate()
+
+        self.statistics_container.layout().invalidate()
+        self.statistics_container.layout().activate()
+        self.statistics_container.updateGeometry()
+
+        self.layout().invalidate()
+        self.layout().activate()
 
     ### Charts ###
     def create_chart_card(self, title):

@@ -81,6 +81,9 @@ class ConcertiApp(QMainWindow):
         self.pages = QStackedWidget()
 
         self.dashboard_page = DashboardPage()
+        self.dashboard_page.include_trips_checkbox.toggled.connect(
+            lambda checked: QTimer.singleShot(0, self.update_window_minimum_size)
+        )
         self.concert_changed.connect(self.refresh_concerts)
 
         self.archive_page = ArchivePage()
