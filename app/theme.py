@@ -92,6 +92,7 @@ def get_stylesheet(dark: bool) -> str:
         "sidebar_text": "#e5e5e8" if dark else "#454545",
         "sidebar_hover": "#35353b" if dark else "#deddda",
         "sidebar_checked": "#414147" if dark else "#d5d4d2",
+        "section_divider": "#505050" if dark else "#D0D0D0",
         "accent": "#777f8c",
         "accent_text": "#ffffff",
         "disabled": "#888888",
@@ -110,10 +111,29 @@ def get_stylesheet(dark: bool) -> str:
 
         /* Section heading */
         QLabel#sectionHeading {{
+            font-size: 18px;
+            font-weight: 600;
+            color: {colors["text"]};
+        }}
+
+        QLabel#dashboardSectionHeading {{
             font-size: 15px;
             font-weight: 600;
             color: {colors["text"]};
             padding-bottom: 6px;
+        }}
+
+        /* Settings text */
+        QLabel#settingTitle {{
+            font-size: 14px;
+            font-weight: normal;
+        }}
+
+        /* Section divider */
+        QFrame#sectionDivider {{
+            background-color: {colors["section_divider"]};
+            border: none;
+            max-height: 1px;
         }}
 
         /* General buttons */
@@ -414,8 +434,8 @@ def get_stylesheet(dark: bool) -> str:
             background-color: {colors["button"]};
             color: {colors["text"]};
             border: 1px solid {colors["border"]};
-            border-radius: 5px;
-            padding: 2px 8px;
+            border-radius: 7px;
+            padding: 6px 12px;
         }}
 
         QComboBox:hover {{
@@ -466,14 +486,14 @@ def get_stylesheet(dark: bool) -> str:
         QWidget#multiSelectComboBox {{
             background-color: {colors["button"]};
             border: 1px solid {colors["border"]};
-            border-radius: 5px;
+            border-radius: 7px;
         }}
 
         QWidget#multiSelectComboBox QLineEdit {{
             background-color: transparent;
             color: {colors["text"]};
             border: none;
-            padding: 2px 8px;
+            padding: 6px 12px;
         }}
 
         QWidget#multiSelectComboBox QLineEdit:focus {{

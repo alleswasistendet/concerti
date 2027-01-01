@@ -42,7 +42,7 @@ class DashboardPage(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(40, 36, 40, 36)
-        layout.setSpacing(16)
+        layout.setSpacing(20)
 
         heading = QLabel("Dashboard")
         heading.setObjectName("pageHeading")
@@ -84,10 +84,10 @@ class DashboardPage(QWidget):
 
         ## Setup filters
         filters_label = QLabel("Filtri")
-        filters_label.setObjectName("sectionHeading")
+        filters_label.setObjectName("dashboardSectionHeading")
 
         filters_layout = QHBoxLayout()
-        filters_layout.setSpacing(12)
+        filters_layout.setSpacing(14)
 
         self.year_filter = MultiSelectComboBox()
         self.year_filter.search_edit.setPlaceholderText("Cerca anno...")
@@ -121,8 +121,8 @@ class DashboardPage(QWidget):
         filters_layout.addWidget(self.reset_filters_button, 0)
 
         filters_container_layout = QVBoxLayout()
+        filters_container_layout.setSpacing(8)
         filters_container_layout.setContentsMargins(0, 0, 0, 0)
-        filters_container_layout.setSpacing(10)
         filters_container_layout.addWidget(filters_label)
         filters_container_layout.addLayout(filters_layout)
 
@@ -148,7 +148,7 @@ class DashboardPage(QWidget):
 
         ### Statistics ###
         statistics_heading = QLabel("Riepilogo")
-        statistics_heading.setObjectName("sectionHeading")
+        statistics_heading.setObjectName("dashboardSectionHeading")
 
         self.settings = QSettings()
 
@@ -159,12 +159,13 @@ class DashboardPage(QWidget):
         self.include_trips_checkbox.toggled.connect(self.toggle_trip_expenses)
 
         statistics_header_layout = QHBoxLayout()
+        statistics_header_layout.setSpacing(8)
         statistics_header_layout.addWidget(statistics_heading)
         statistics_header_layout.addStretch()
         statistics_header_layout.addWidget(self.include_trips_checkbox)
 
         self.statistics_layout = QHBoxLayout()
-        self.statistics_layout.setSpacing(12)
+        self.statistics_layout.setSpacing(16)
 
         self._subtitle_animations = {}
 
@@ -181,8 +182,8 @@ class DashboardPage(QWidget):
         self.statistics_layout.addWidget(average_card)
 
         statistics_container_layout = QVBoxLayout()
+        statistics_container_layout.setSpacing(8)
         statistics_container_layout.setContentsMargins(0, 0, 0, 0)
-        statistics_container_layout.setSpacing(10)
         statistics_container_layout.addLayout(statistics_header_layout)
         statistics_container_layout.addLayout(self.statistics_layout)
 
@@ -214,7 +215,7 @@ class DashboardPage(QWidget):
 
         ### Table ###
         table_label = QLabel("Ultimi 20 concerti")
-        table_label.setObjectName("sectionHeading")
+        table_label.setObjectName("dashboardSectionHeading")
 
         # Latest concerts
         self.table = QTableView()
@@ -247,7 +248,7 @@ class DashboardPage(QWidget):
         self._columns_initialized = False
 
         table_container = QVBoxLayout()
-        table_container.setSpacing(10)
+        table_container.setSpacing(8)
         table_container.setContentsMargins(0, 0, 0, 0)
         table_container.addWidget(table_label)
         table_container.addWidget(self.table)

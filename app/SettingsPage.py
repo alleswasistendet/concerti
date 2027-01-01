@@ -1,6 +1,9 @@
+import sqlite3
+import zipfile
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from openpyxl.utils.exceptions import InvalidFileException
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -37,21 +40,23 @@ class SettingsPage(QWidget):
         # Heading
         heading = QLabel("Impostazioni")
         heading.setObjectName("pageHeading")
-
         layout.addWidget(heading)
 
-        layout.addStretch(1)
+        layout.addSpacing(32)
 
         # Appearance section
         appearance_label = QLabel("Aspetto")
         appearance_label.setObjectName("sectionHeading")
         layout.addWidget(appearance_label)
 
+        layout.addSpacing(16)
+
         theme_layout = QHBoxLayout()
         theme_layout.setSpacing(16)
+        theme_layout.setContentsMargins(0, 0, 0, 0)
 
-        theme_text = QLabel("Tema")
-        theme_text.setMinimumWidth(120)
+        theme_label = QLabel("Scegli l'aspetto dell'applicazione")
+        theme_label.setObjectName("settingTitle")
 
         self.theme_combo = QComboBox()
         self.theme_combo.addItem("Automatico", "system")
@@ -60,96 +65,87 @@ class SettingsPage(QWidget):
 
         index = self.theme_combo.findData(theme_mode)
         self.theme_combo.setCurrentIndex(max(index, 0))
+        self.theme_combo.setFixedWidth(150)
 
         self.theme_combo.currentIndexChanged.connect(self.on_theme_changed)
 
-        theme_layout.addWidget(theme_text)
-        theme_layout.addWidget(self.theme_combo)
+        theme_layout.addWidget(theme_label)
         theme_layout.addStretch()
+        theme_layout.addWidget(self.theme_combo)
 
         layout.addLayout(theme_layout)
 
-        layout.addStretch(2)
+        layout.addSpacing(60)
 
-        # Data
+        # Data section
         data_label = QLabel("Dati")
         data_label.setObjectName("sectionHeading")
         layout.addWidget(data_label)
 
-        # Typologies edit
-        typologies_layout = QHBoxLayout()
-        typologies_layout.setSpacing(16)
+        layout.addSpacing(16)
 
-        typologies_text = QVBoxLayout()
-        typologies_title = QLabel("Tipologie e sottotipologie")
-        typologies_description = QLabel(
-            "Gestisci le categorie e le relative sottocategorie degli eventi."
-        )
-        typologies_description.setObjectName("secondaryText")
-
-        typologies_text.addWidget(typologies_title)
-        typologies_text.addWidget(typologies_description)
-
+        # Typologies
         typologies_button = QPushButton("Gestisci")
+        typologies_button.setMinimumWidth(120)
         typologies_button.clicked.connect(self.open_typologies_dialog)
 
-        typologies_layout.addLayout(typologies_text)
-        typologies_layout.addWidget(typologies_button)
-        typologies_layout.addStretch()
+        self.add_action_row(
+            layout,
+            "Gestisci tipologie e sottotipologie degli eventi",
+            typologies_button,
+        )
 
-        layout.addLayout(typologies_layout)
+        self.add_divider(layout)
 
-        layout.addStretch(1)
-
-        # Excel import
-        import_layout = QHBoxLayout()
-        import_layout.setSpacing(16)
-
-        import_text = QVBoxLayout()
-
-        import_title = QLabel("Importa concerti")
-        import_description = QLabel("Importa eventi da un file Excel nell'archivio.")
-        import_description.setObjectName("secondaryText")
-
-        import_text.addWidget(import_title)
-        import_text.addWidget(import_description)
-
-        import_button = QPushButton("Importa Excel")
+        # Import
+        import_button = QPushButton("Importa")
+        import_button.setMinimumWidth(120)
         import_button.clicked.connect(self.import_excel)
 
-        import_layout.addLayout(import_text)
-        import_layout.addWidget(import_button)
-        import_layout.addStretch()
+        self.add_action_row(
+            layout,
+            "Importa concerti da Excel (.xlsx)",
+            import_button,
+        )
 
-        layout.addLayout(import_layout)
-
-        layout.addStretch(1)
+        self.add_divider(layout)
 
         # Excel export
-        export_layout = QHBoxLayout()
-        export_layout.setSpacing(16)
-
-        export_text = QVBoxLayout()
-
-        export_title = QLabel("Esporta concerti")
-        export_description = QLabel(
-            "Esporta tutti gli eventi dell'Archivio in un file Excel."
-        )
-        export_description.setObjectName("secondaryText")
-
-        export_text.addWidget(export_title)
-        export_text.addWidget(export_description)
-
-        export_button = QPushButton("Esporta Excel")
+        export_button = QPushButton("Esporta")
+        export_button.setMinimumWidth(120)
         export_button.clicked.connect(self.export_excel)
 
-        export_layout.addLayout(export_text)
-        export_layout.addWidget(export_button)
-        export_layout.addStretch()
+        self.add_action_row(
+            layout,
+            "Esporta concerti in Excel (.xlsx)",
+            export_button,
+        )
 
-        layout.addLayout(export_layout)
+        layout.addStretch()
 
-        layout.addStretch(4)
+    def add_action_row(self, parent_layout, title, button):
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        row.setContentsMargins(0, 0, 0, 0)
+
+        label = QLabel(title)
+        label.setObjectName("settingTitle")
+
+        row.addWidget(label)
+        row.addStretch()
+        row.addWidget(button)
+
+        parent_layout.addLayout(row)
+        # parent_layout.addSpacing(7)
+
+    def add_divider(self, parent_layout):
+        from PySide6.QtWidgets import QFrame
+
+        divider = QFrame()
+        divider.setObjectName("sectionDivider")
+        divider.setFrameShape(QFrame.Shape.HLine)
+
+        parent_layout.addWidget(divider)
 
     def on_theme_changed(self):
         self.theme_changed.emit(self.theme_combo.currentData())
@@ -175,7 +171,15 @@ class SettingsPage(QWidget):
 
             replace_result = import_concerts_from_excel(file_path, existing_concerts=[])
 
-        except Exception as error:
+        except (
+            ExcelFileError,
+            InvalidFileException,
+            zipfile.BadZipFile,
+            OSError,
+            ValueError,
+            TypeError,
+            sqlite3.Error,
+        ) as error:
             dialog = AlertDialog(
                 "Errore durante l'import",
                 f"Non è stato possibile leggere il file Excel.\n\n{error}",
@@ -200,7 +204,7 @@ class SettingsPage(QWidget):
                 count = replace_concerts(replace_result.concerts)
             else:
                 return
-        except Exception as error:
+        except sqlite3.Error as error:
             alert = AlertDialog(
                 "Errore durante l'import",
                 f"Non è stato possibile salvare i concerti.\n\n{error}",
@@ -235,7 +239,12 @@ class SettingsPage(QWidget):
         try:
             concerts = [concert for _, concert in get_concerts()]
             export_concerts_to_excel(concerts, file_path)
-        except Exception as error:
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            sqlite3.Error,
+        ) as error:
             dialog = AlertDialog(
                 "Errore durante l'esportazione",
                 f"Non è stato possibile esportare i concerti.\n\n{error}",
@@ -245,7 +254,7 @@ class SettingsPage(QWidget):
             return
 
         dialog = AlertDialog(
-            "Esportazione completata",
+            "Export completato",
             f"Il file Excel è stato salvato correttamente:\n\n{file_path}",
             parent=self,
         )
