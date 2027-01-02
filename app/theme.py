@@ -512,4 +512,16 @@ def get_stylesheet(dark: bool) -> str:
         QWidget#multiSelectComboBox QToolButton:hover {{
             background-color: {colors["button_hover"]};
         }}
+
+        /* About overlay */
+        QWidget#aboutOverlay {{
+            background-color: transparent;
+        }}
+
+        QFrame#aboutDialog {{
+            background-color: {colors["surface"]};
+            color: {colors["text"]};
+            border: 1px solid {colors["border"]};
+            border-radius: 12px;
+        }}
     """

@@ -3,7 +3,7 @@ import zipfile
 from pathlib import Path
 
 from openpyxl.utils.exceptions import InvalidFileException
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -21,6 +21,7 @@ from database.excel_service import (
     import_concerts_from_excel,
 )
 
+from .AboutDialog import AboutDialog
 from .AlertDialog import AlertDialog
 from .ImportExcelDialog import ImportExcelDialog
 from .TypologiesDialog import TypologiesDialog
@@ -37,14 +38,14 @@ class SettingsPage(QWidget):
         layout.setContentsMargins(40, 36, 40, 36)
         layout.setSpacing(16)
 
-        # Heading
+        ### Heading ###
         heading = QLabel("Impostazioni")
         heading.setObjectName("pageHeading")
         layout.addWidget(heading)
 
-        layout.addSpacing(32)
+        layout.addSpacing(90)
 
-        # Appearance section
+        ### Appearance section ###
         appearance_label = QLabel("Aspetto")
         appearance_label.setObjectName("sectionHeading")
         layout.addWidget(appearance_label)
@@ -53,7 +54,6 @@ class SettingsPage(QWidget):
 
         theme_layout = QHBoxLayout()
         theme_layout.setSpacing(16)
-        theme_layout.setContentsMargins(0, 0, 0, 0)
 
         theme_label = QLabel("Scegli l'aspetto dell'applicazione")
         theme_label.setObjectName("settingTitle")
@@ -75,9 +75,9 @@ class SettingsPage(QWidget):
 
         layout.addLayout(theme_layout)
 
-        layout.addSpacing(60)
+        layout.addSpacing(90)
 
-        # Data section
+        ### Data section ###
         data_label = QLabel("Dati")
         data_label.setObjectName("sectionHeading")
         layout.addWidget(data_label)
@@ -86,7 +86,7 @@ class SettingsPage(QWidget):
 
         # Typologies
         typologies_button = QPushButton("Gestisci")
-        typologies_button.setMinimumWidth(120)
+        typologies_button.setMinimumWidth(150)
         typologies_button.clicked.connect(self.open_typologies_dialog)
 
         self.add_action_row(
@@ -99,7 +99,7 @@ class SettingsPage(QWidget):
 
         # Import
         import_button = QPushButton("Importa")
-        import_button.setMinimumWidth(120)
+        import_button.setMinimumWidth(150)
         import_button.clicked.connect(self.import_excel)
 
         self.add_action_row(
@@ -112,7 +112,7 @@ class SettingsPage(QWidget):
 
         # Excel export
         export_button = QPushButton("Esporta")
-        export_button.setMinimumWidth(120)
+        export_button.setMinimumWidth(150)
         export_button.clicked.connect(self.export_excel)
 
         self.add_action_row(
@@ -120,6 +120,25 @@ class SettingsPage(QWidget):
             "Esporta concerti in Excel (.xlsx)",
             export_button,
         )
+
+        layout.addSpacing(90)
+
+        ### About section ###
+        about_layout = QHBoxLayout()
+        about_layout.setSpacing(16)
+
+        about_label = QLabel("Informazioni su Concerti")
+        about_label.setObjectName("sectionHeading")
+
+        about_button = QPushButton("Apri")
+        about_button.setMinimumWidth(150)
+        about_button.clicked.connect(self.show_about_dialog)
+
+        about_layout.addWidget(about_label)
+        about_layout.addStretch()
+        about_layout.addWidget(about_button)
+
+        layout.addLayout(about_layout)
 
         layout.addStretch()
 
@@ -259,3 +278,6 @@ class SettingsPage(QWidget):
             parent=self,
         )
         dialog.exec()
+
+    def show_about_dialog(self):
+        AboutDialog(self.window())
